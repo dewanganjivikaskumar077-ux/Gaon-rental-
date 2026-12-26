@@ -1,5 +1,5 @@
 
-name: Build Gav Rental APK
+name: Build Gav Rental APK v2
 
 on:
   workflow_dispatch:
