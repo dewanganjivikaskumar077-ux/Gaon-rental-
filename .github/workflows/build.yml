@@ -1,4 +1,3 @@
-
 name: Build Gav Rental APK
 
 on:
@@ -30,18 +29,65 @@ jobs:
         with:
           channel: stable
 
-      - name: Prepare Android project without losing app code
+      - name: Prepare Android project
         run: |
           cp lib/main.dart /tmp/gav_rental_main.dart
-          flutter create --project-name gav_rental --platforms=android .
+          flutter create --org com.example --project-name gav_rental --platforms=android .
           cp /tmp/gav_rental_main.dart lib/main.dart
+          cp google-services.json android/app/google-services.json
 
-      - name: Show Android Package Name
+      - name: Configure Google Services
         run: |
-          find android/app -maxdepth 1 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print -exec grep -nE 'applicationId|namespace' {} \;
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Get Flutter dependencies
-        run: flutter pub get
+          settings = next(p for p in [
+              Path("android/settings.gradle.kts"),
+              Path("android/settings.gradle")
+          ] if p.exists())
+
+          app = next(p for p in [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ] if p.exists())
+
+          kts = settings.suffix == ".kts"
+
+          settings_text = settings.read_text()
+          app_text = app.read_text()
+
+          if kts:
+              settings_plugin = '    id("com.google.gms.google-services") version "4.4.4" apply false\n'
+              app_plugin = '    id("com.google.gms.google-services")\n'
+          else:
+              settings_plugin = "    id 'com.google.gms.google-services' version '4.4.4' apply false\n"
+              app_plugin = "    id 'com.google.gms.google-services'\n"
+
+          if "com.google.gms.google-services" not in settings_text:
+              settings_text = settings_text.replace(
+                  "plugins {",
+                  "plugins {\n" + settings_plugin,
+                  1
+              )
+
+          if "com.google.gms.google-services" not in app_text:
+              app_text = app_text.replace(
+                  "plugins {",
+                  "plugins {\n" + app_plugin,
+                  1
+              )
+
+          settings.write_text(settings_text)
+          app.write_text(app_text)
+          PY
+
+      - name: Add Firebase Core
+        run: flutter pub add firebase_core
+
+      - name: Verify Firebase configuration
+        run: |
+          test -f android/app/google-services.json
+          grep -nE 'applicationId|namespace' android/app/build.gradle*
 
       - name: Build Release APK
         run: flutter build apk --release
@@ -53,4 +99,3 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 7
-          
