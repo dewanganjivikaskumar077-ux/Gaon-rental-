@@ -30,8 +30,11 @@ jobs:
         with:
           channel: stable
 
-      - name: Create Flutter project
-        run: flutter create --project-name gav_rental .
+      - name: Prepare Android project without losing app code
+        run: |
+          cp lib/main.dart /tmp/gav_rental_main.dart
+          flutter create --project-name gav_rental --platforms=android .
+          cp /tmp/gav_rental_main.dart lib/main.dart
 
       - name: Get Flutter dependencies
         run: flutter pub get
