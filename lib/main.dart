@@ -1,7 +1,40 @@
-import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const GavRentalApp());
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await Firebase.initializeApp();
+    runApp(const GavRentalApp());
+  } catch (e) {
+    runApp(FirebaseErrorApp(error: e.toString()));
+  }
+}
+
+class FirebaseErrorApp extends StatelessWidget {
+  final String error;
+
+  const FirebaseErrorApp({super.key, required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Firebase Connection Error:\n\n$error',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class RentalItem {
@@ -54,6 +87,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final address = TextEditingController();
   final email = TextEditingController();
 
+  bool loading = false;
+
   @override
   void dispose() {
     name.dispose();
@@ -90,7 +125,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             return '10 digit mobile number daalein';
           }
           if (label == 'Email' &&
-              !RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(value.trim())) {
+              !RegExp(r'^[^@]+@[^@]+\.[^@]+$')
+                  .hasMatch(value.trim())) {
             return 'Sahi email daalein';
           }
           return null;
@@ -99,20 +135,48 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  void continueApp() {
+  Future<void> continueApp() async {
     if (!formKey.currentState!.validate()) return;
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RentalHome(
-          userName: name.text.trim(),
-          phone: phone.text.trim(),
-          address: address.text.trim(),
-          email: email.text.trim(),
+    setState(() => loading = true);
+
+    try {
+      await FirebaseFirestore.instance.collection('users').add({
+        'name': name.text.trim(),
+        'phone': phone.text.trim(),
+        'address': address.text.trim(),
+        'email': email.text.trim(),
+        'role': 'Customer',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RentalHome(
+            userName: name.text.trim(),
+            phone: phone.text.trim(),
+            address: address.text.trim(),
+            email: email.text.trim(),
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Registration save nahi hua: $e'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
   }
 
   @override
@@ -149,13 +213,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: continueApp,
-                  child: const Text('Register / Aage badhein'),
+                  onPressed: loading ? null : continueApp,
+                  child: loading
+                      ? const CircularProgressIndicator()
+                      : const Text('Register / Aage badhein'),
                 ),
               ),
               const SizedBox(height: 12),
               const Text(
-                'Demo registration: abhi account online save nahi hota.',
+                'Registration details Firestore mein save hongi.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.grey, fontSize: 12),
               ),
@@ -189,7 +255,6 @@ class _RentalHomeState extends State<RentalHome> {
   int tab = 0;
   String role = 'Customer';
   String selectedCategory = 'All';
-
   final List<RentalItem> items = [];
 
   final categories = [
@@ -290,9 +355,6 @@ class _RentalHomeState extends State<RentalHome> {
               borderRadius: BorderRadius.circular(14),
             ),
           ),
-          onChanged: (value) {
-            setState(() {});
-          },
         ),
         const SizedBox(height: 18),
         const Text(
@@ -398,7 +460,7 @@ class _RentalHomeState extends State<RentalHome> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text(
-                        'Demo booking request. Abhi online send nahi hoti.',
+                        'Booking abhi demo hai. Online send nahi hoti.',
                       ),
                     ),
                   );
@@ -490,7 +552,7 @@ class _RentalHomeState extends State<RentalHome> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Demo profile: details abhi server par save nahi hote.',
+          'Profile details registration ke samay Firestore mein save hui hain.',
           style: TextStyle(color: Colors.grey),
         ),
       ],
@@ -516,7 +578,9 @@ class _RentalHomeState extends State<RentalHome> {
             addItem(item);
             Navigator.pop(context);
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Demo listing add ho gayi!')),
+              const SnackBar(
+                content: Text('Demo listing add ho gayi!'),
+              ),
             );
           },
         ),
@@ -557,8 +621,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
     super.dispose();
   }
 
-  Widget input(String label, TextEditingController controller,
-      {int lines = 1, TextInputType type = TextInputType.text}) {
+  Widget input(
+    String label,
+    TextEditingController controller, {
+    int lines = 1,
+    TextInputType type = TextInputType.text,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
@@ -572,7 +640,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
           ),
         ),
         validator: (value) =>
-            value == null || value.trim().isEmpty ? 'Ye field bharein' : null,
+            value == null || value.trim().isEmpty
+                ? 'Ye field bharein'
+                : null,
       ),
     );
   }
@@ -646,14 +716,4 @@ class _AddItemScreenState extends State<AddItemScreen> {
             SizedBox(
               height: 52,
               child: ElevatedButton.icon(
-                onPressed: save,
-                icon: const Icon(Icons.add),
-                label: const Text('Add Listing'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+      
