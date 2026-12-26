@@ -36,6 +36,10 @@ jobs:
           flutter create --project-name gav_rental --platforms=android .
           cp /tmp/gav_rental_main.dart lib/main.dart
 
+      - name: Show Android Package Name
+        run: |
+          find android/app -maxdepth 1 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -print -exec grep -nE 'applicationId|namespace' {} \;
+
       - name: Get Flutter dependencies
         run: flutter pub get
 
