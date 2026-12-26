@@ -53,7 +53,6 @@ jobs:
           ] if p.exists())
 
           kts = settings.suffix == ".kts"
-
           settings_text = settings.read_text()
           app_text = app.read_text()
 
@@ -66,24 +65,20 @@ jobs:
 
           if "com.google.gms.google-services" not in settings_text:
               settings_text = settings_text.replace(
-                  "plugins {",
-                  "plugins {\n" + settings_plugin,
-                  1
+                  "plugins {", "plugins {\n" + settings_plugin, 1
               )
 
           if "com.google.gms.google-services" not in app_text:
               app_text = app_text.replace(
-                  "plugins {",
-                  "plugins {\n" + app_plugin,
-                  1
+                  "plugins {", "plugins {\n" + app_plugin, 1
               )
 
           settings.write_text(settings_text)
           app.write_text(app_text)
           PY
 
-      - name: Add Firebase Core
-        run: flutter pub add firebase_core
+      - name: Add Firebase Packages
+        run: flutter pub add firebase_core cloud_firestore
 
       - name: Verify Firebase configuration
         run: |
