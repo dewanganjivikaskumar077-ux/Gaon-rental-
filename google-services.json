@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "937490210138",
+    "project_id": "gav-rental",
+    "storage_bucket": "gav-rental.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:937490210138:android:5e0e675e34af344a31e763",
+        "android_client_info": {
+          "package_name": "com.example.gav_rental"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD6vTW0VPE-QkFNgHMzqaUPDNmgc-YgJ64"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
