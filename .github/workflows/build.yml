@@ -33,57 +33,51 @@ jobs:
       - name: Prepare Android project
         run: |
           cp lib/main.dart /tmp/gav_rental_main.dart
-          flutter create --org com.example --project-name gav_rental --platforms=android .
+          flutter create --project-name gav_rental --platforms=android .
           cp /tmp/gav_rental_main.dart lib/main.dart
+
+      - name: Add Firebase packages
+        run: |
+          flutter pub add firebase_core cloud_firestore firebase_auth
+
+      - name: Configure Firebase Android
+        run: |
+          test -f google-services.json
           cp google-services.json android/app/google-services.json
 
-      - name: Configure Google Services
-        run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          settings = next(p for p in [
-              Path("android/settings.gradle.kts"),
-              Path("android/settings.gradle")
-          ] if p.exists())
+          settings = Path("android/settings.gradle.kts")
+          app = Path("android/app/build.gradle.kts")
 
-          app = next(p for p in [
-              Path("android/app/build.gradle.kts"),
-              Path("android/app/build.gradle")
-          ] if p.exists())
+          if not settings.exists():
+              settings = Path("android/settings.gradle")
+              app = Path("android/app/build.gradle")
 
-          kts = settings.suffix == ".kts"
-          settings_text = settings.read_text()
-          app_text = app.read_text()
+          if not settings.exists() or not app.exists():
+              raise Exception("Android Gradle files not found")
 
-          if kts:
-              settings_plugin = '    id("com.google.gms.google-services") version "4.4.4" apply false\n'
-              app_plugin = '    id("com.google.gms.google-services")\n'
-          else:
-              settings_plugin = "    id 'com.google.gms.google-services' version '4.4.4' apply false\n"
-              app_plugin = "    id 'com.google.gms.google-services'\n"
+          s = settings.read_text()
+          a = app.read_text()
 
-          if "com.google.gms.google-services" not in settings_text:
-              settings_text = settings_text.replace(
-                  "plugins {", "plugins {\n" + settings_plugin, 1
-              )
+          if "com.google.gms.google-services" not in s:
+              if settings.suffix == ".kts":
+                  plugin = '    id("com.google.gms.google-services") version "4.4.4" apply false\n'
+              else:
+                  plugin = "    id 'com.google.gms.google-services' version '4.4.4' apply false\n"
+              s = s.replace("plugins {", "plugins {\n" + plugin, 1)
 
-          if "com.google.gms.google-services" not in app_text:
-              app_text = app_text.replace(
-                  "plugins {", "plugins {\n" + app_plugin, 1
-              )
+          if "com.google.gms.google-services" not in a:
+              if app.suffix == ".kts":
+                  plugin = '    id("com.google.gms.google-services")\n'
+              else:
+                  plugin = "    id 'com.google.gms.google-services'\n"
+              a = a.replace("plugins {", "plugins {\n" + plugin, 1)
 
-          settings.write_text(settings_text)
-          app.write_text(app_text)
+          settings.write_text(s)
+          app.write_text(a)
           PY
-
-      - name: Add Firebase Packages
-        run: flutter pub add firebase_core cloud_firestore
-
-      - name: Verify Firebase configuration
-        run: |
-          test -f android/app/google-services.json
-          grep -nE 'applicationId|namespace' android/app/build.gradle*
 
       - name: Build Release APK
         run: flutter build apk --release
