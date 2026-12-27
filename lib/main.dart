@@ -16,8 +16,8 @@ class GavRentalApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
       title: 'Gav Rental',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
         useMaterial3: true,
@@ -36,25 +36,19 @@ class AuthGate extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const LoadingScreen();
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
-        if (snapshot.hasData) return const HomeScreen();
-        return const LoginScreen();
+        return snapshot.hasData
+            ? const HomeScreen()
+            : const LoginScreen();
       },
     );
   }
 }
 
-class LoadingScreen extends StatelessWidget {
-  const LoadingScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
-  }
-}
+// LOGIN AND REGISTRATION
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -83,9 +77,9 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void message(String value) {
+  void showMessage(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value)),
+      SnackBar(content: Text(text)),
     );
   }
 
@@ -94,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final pass = password.text.trim();
 
     if (mail.isEmpty || pass.isEmpty) {
-      message('Email aur password bhariye.');
+      showMessage('Email aur password bhariye.');
       return;
     }
 
@@ -102,12 +96,12 @@ class _LoginScreenState extends State<LoginScreen> {
         (name.text.trim().isEmpty ||
             phone.text.trim().isEmpty ||
             address.text.trim().isEmpty)) {
-      message('Sabhi details bhariye.');
+      showMessage('Sabhi details bhariye.');
       return;
     }
 
     if (isRegister && pass.length < 6) {
-      message('Password kam se kam 6 characters ka hona chahiye.');
+      showMessage('Password kam se kam 6 characters ka hona chahiye.');
       return;
     }
 
@@ -115,13 +109,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       if (isRegister) {
-        final credential = await FirebaseAuth.instance
+        final result = await FirebaseAuth.instance
             .createUserWithEmailAndPassword(
           email: mail,
           password: pass,
         );
 
-        final user = credential.user!;
+        final user = result.user!;
 
         await FirebaseFirestore.instance
             .collection('users')
@@ -142,12 +136,34 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     } on FirebaseAuthException catch (e) {
-      message(e.message ?? 'Authentication error: ${e.code}');
+      showMessage(e.message ?? e.code);
     } catch (e) {
-      message('Error: $e');
+      showMessage('Error: $e');
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  Widget input(
+    TextEditingController controller,
+    String label,
+    IconData icon, {
+    bool obscure = false,
+    TextInputType keyboard = TextInputType.text,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        obscureText: obscure,
+        keyboardType: keyboard,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
   }
 
   @override
@@ -169,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const Text('Gaon ki rental service'),
+                const Text('Gaon ki Rental Service'),
                 const SizedBox(height: 25),
                 Text(
                   isRegister ? 'Naya Account Banaye' : 'Login Karein',
@@ -180,16 +196,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 18),
                 if (isRegister) ...[
-                  field(name, 'Poora Naam', Icons.person),
-                  field(phone, 'Mobile Number', Icons.phone,
-                      type: TextInputType.phone),
-                  field(address, 'Gaon / Pata', Icons.location_on),
+                  input(name, 'Poora Naam', Icons.person),
+                  input(phone, 'Mobile Number', Icons.phone,
+                      keyboard: TextInputType.phone),
+                  input(address, 'Gaon / Pata', Icons.location_on),
                 ],
-                field(email, 'Email Address', Icons.email,
-                    type: TextInputType.emailAddress),
-                field(password, 'Password', Icons.lock,
-                    obscure: true),
-                const SizedBox(height: 15),
+                input(email, 'Email Address', Icons.email,
+                    keyboard: TextInputType.emailAddress),
+                input(password, 'Password', Icons.lock, obscure: true),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -204,9 +219,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: loading
                       ? null
                       : () => setState(() => isRegister = !isRegister),
-                  child: Text(isRegister
-                      ? 'Pehle se account hai? Login karein'
-                      : 'Naya account banana hai? Register karein'),
+                  child: Text(
+                    isRegister
+                        ? 'Pehle se account hai? Login karein'
+                        : 'Naya account banayein',
+                  ),
                 ),
               ],
             ),
@@ -215,29 +232,9 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-
-  Widget field(
-    TextEditingController controller,
-    String label,
-    IconData icon, {
-    bool obscure = false,
-    TextInputType type = TextInputType.text,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controller,
-        obscureText: obscure,
-        keyboardType: type,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          border: const OutlineInputBorder(),
-        ),
-      ),
-    );
-  }
 }
+
+// MAIN HOME
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -247,13 +244,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int selectedIndex = 0;
+  int index = 0;
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       const ListingsScreen(),
       const MyListingsScreen(),
+      const BookingsScreen(),
       const ProfileScreen(),
     ];
 
@@ -263,16 +261,14 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.green.shade100,
         actions: [
           IconButton(
-            tooltip: 'Logout',
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-            },
+            onPressed: () => FirebaseAuth.instance.signOut(),
             icon: const Icon(Icons.logout),
+            tooltip: 'Logout',
           ),
         ],
       ),
-      body: pages[selectedIndex],
-      floatingActionButton: selectedIndex == 1
+      body: pages[index],
+      floatingActionButton: index == 1
           ? FloatingActionButton.extended(
               onPressed: () {
                 Navigator.push(
@@ -287,9 +283,9 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : null,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => selectedIndex = index);
+        selectedIndex: index,
+        onDestinationSelected: (value) {
+          setState(() => index = value);
         },
         destinations: const [
           NavigationDestination(
@@ -301,6 +297,10 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Meri Listings',
           ),
           NavigationDestination(
+            icon: Icon(Icons.calendar_month),
+            label: 'Bookings',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.person),
             label: 'Profile',
           ),
@@ -310,6 +310,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// ALL RENTAL LISTINGS
+
 class ListingsScreen extends StatelessWidget {
   const ListingsScreen({super.key});
 
@@ -318,11 +320,11 @@ class ListingsScreen extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
           .collection('listings')
-          .orderBy('createdAt', descending: true)
+          .where('status', isEqualTo: 'available')
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Center(child: Text('Listings load nahi ho paayi.'));
+          return const Center(child: Text('Listings load nahi hui.'));
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -339,11 +341,10 @@ class ListingsScreen extends StatelessWidget {
         return ListView.builder(
           padding: const EdgeInsets.all(12),
           itemCount: docs.length,
-          itemBuilder: (context, index) {
-            final doc = docs[index];
+          itemBuilder: (context, i) {
             return ListingCard(
-              data: doc.data(),
-              listingId: doc.id,
+              data: docs[i].data(),
+              id: docs[i].id,
             );
           },
         );
@@ -351,6 +352,8 @@ class ListingsScreen extends StatelessWidget {
     );
   }
 }
+
+// OWNER LISTINGS
 
 class MyListingsScreen extends StatelessWidget {
   const MyListingsScreen({super.key});
@@ -385,7 +388,7 @@ class MyListingsScreen extends StatelessWidget {
           children: docs.map((doc) {
             return ListingCard(
               data: doc.data(),
-              listingId: doc.id,
+              id: doc.id,
               showBooking: false,
             );
           }).toList(),
@@ -395,15 +398,17 @@ class MyListingsScreen extends StatelessWidget {
   }
 }
 
+// LISTING CARD AND BOOKING REQUEST
+
 class ListingCard extends StatelessWidget {
   final Map<String, dynamic> data;
-  final String listingId;
+  final String id;
   final bool showBooking;
 
   const ListingCard({
     super.key,
     required this.data,
-    required this.listingId,
+    required this.id,
     this.showBooking = true,
   });
 
@@ -413,14 +418,16 @@ class ListingCard extends StatelessWidget {
 
     if (ownerId == user.uid) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Apna hi item book nahi kar sakte.')),
+        const SnackBar(
+          content: Text('Apna hi item book nahi kar sakte.'),
+        ),
       );
       return;
     }
 
     try {
       await FirebaseFirestore.instance.collection('bookings').add({
-        'listingId': listingId,
+        'listingId': id,
         'itemName': data['title'],
         'ownerId': ownerId,
         'customerId': user.uid,
@@ -430,7 +437,9 @@ class ListingCard extends StatelessWidget {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Booking request bhej di gayi hai.')),
+          const SnackBar(
+            content: Text('Booking request bhej di gayi hai.'),
+          ),
         );
       }
     } catch (e) {
@@ -452,17 +461,19 @@ class ListingCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              data['title'] ?? 'Rental Item',
+              (data['title'] ?? 'Rental Item').toString(),
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 7),
             Text('Category: ${data['category'] ?? '-'}'),
             Text('Location: ${data['location'] ?? '-'}'),
             Text('Rent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}'),
             Text('Owner: ${data['ownerName'] ?? '-'}'),
+            if (data['description'] != null)
+              Text('Details: ${data['description']}'),
             if (showBooking) ...[
               const SizedBox(height: 10),
               SizedBox(
@@ -480,6 +491,8 @@ class ListingCard extends StatelessWidget {
     );
   }
 }
+
+// ADD NEW RENTAL ITEM
 
 class AddListingScreen extends StatefulWidget {
   const AddListingScreen({super.key});
@@ -528,6 +541,7 @@ class _AddListingScreenState extends State<AddListingScreen> {
     }
 
     final amount = double.tryParse(rent.text.trim());
+
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Sahi rent amount daliye.')),
@@ -596,7 +610,10 @@ class _AddListingScreenState extends State<AddListingScreen> {
               border: OutlineInputBorder(),
             ),
             items: categories.map((item) {
-              return DropdownMenuItem(value: item, child: Text(item));
+              return DropdownMenuItem(
+                value: item,
+                child: Text(item),
+              );
             }).toList(),
             onChanged: (value) {
               if (value != null) setState(() => category = value);
@@ -661,44 +678,40 @@ class _AddListingScreenState extends State<AddListingScreen> {
   }
 }
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+// BOOKING REQUESTS
+
+class BookingsScreen extends StatelessWidget {
+  const BookingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser!;
+    final uid = FirebaseAuth.instance.currentUser!.uid;
 
-    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      future: FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get(),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('bookings')
+          .where('customerId', isEqualTo: uid)
+          .snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Text('Bookings load nahi hui.'));
+        }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final data = snapshot.data!.data() ?? {};
+        final docs = snapshot.data!.docs;
 
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const CircleAvatar(
-              radius: 42,
-              child: Icon(Icons.person, size: 45),
-            ),
-            const SizedBox(height: 18),
-            Center(
-              child: Text(
-                data['name'] ?? 'User',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: const Icon(Icons.email),
-              title: const Text('Email'),
-              subtitle: Text(data['email'] ?? 
+        if (docs.isEmpty) {
+          return const Center(
+            child: Text('Aapki koi booking request nahi hai.'),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: docs.length,
+          itemBuilder: (context, i) {
+            final data = docs[i].data();
+
+    
