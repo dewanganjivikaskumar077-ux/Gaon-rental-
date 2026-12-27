@@ -1,86 +1,680 @@
 
-            DropdownButtonFormField<String>(
-              value: category,
-              decoration: const InputDecoration(
-                labelText: 'Category',
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(const GavRentalApp());
+}
+
+final auth = FirebaseAuth.instance;
+final db = FirebaseFirestore.instance;
+
+class GavRentalApp extends StatelessWidget {
+  const GavRentalApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Gaon Rental',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+        useMaterial3: true,
+        inputDecorationTheme: const InputDecorationTheme(
+          border: OutlineInputBorder(),
+        ),
+      ),
+      home: const AuthGate(),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: auth.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.data == null) return const LoginScreen();
+        return const HomeScreen();
+      },
+    );
+  }
+}
+
+void showMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(message)),
+  );
+}
+
+String errorMessage(Object error) {
+  if (error is FirebaseAuthException) {
+    return error.message ?? error.code;
+  }
+  if (error is FirebaseException) {
+    return error.message ?? error.code;
+  }
+  return error.toString();
+}
+
+// ---------------- LOGIN / REGISTER ----------------
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final name = TextEditingController();
+  bool isRegister = false;
+  bool loading = false;
+
+  Future<void> submit() async {
+    if (email.text.trim().isEmpty || password.text.isEmpty) {
+      showMessage(context, 'Email aur password bharo');
+      return;
+    }
+
+    if (isRegister && name.text.trim().isEmpty) {
+      showMessage(context, 'Apna naam bharo');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      if (isRegister) {
+        final result = await auth.createUserWithEmailAndPassword(
+          email: email.text.trim(),
+          password: password.text.trim(),
+        );
+
+        await db.collection('users').doc(result.user!.uid).set({
+          'name': name.text.trim(),
+          'email': email.text.trim(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        await auth.signInWithEmailAndPassword(
+          email: email.text.trim(),
+          password: password.text.trim(),
+        );
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, errorMessage(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Gaon Rental')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const Icon(Icons.home_work, size: 75, color: Colors.green),
+              const SizedBox(height: 15),
+              Text(
+                isRegister ? 'Create Account' : 'Welcome to Gaon Rental',
+                style: const TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              items: categories
-                  .map(
-                    (item) => DropdownMenuItem<String>(
-                      value: item,
-                      child: Text(item),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => category = value);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: unit,
-              decoration: const InputDecoration(
-                labelText: 'Rent Unit',
+              const SizedBox(height: 25),
+              if (isRegister) ...[
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'Your name'),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
               ),
-              items: const [
-                'Per Hour',
-                'Per Day',
-                'Per Week',
-                'Per Month',
-              ]
-                  .map(
-                    (item) => DropdownMenuItem<String>(
-                      value: item,
-                      child: Text(item),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => unit = value);
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: locationController,
-              decoration: const InputDecoration(
-                labelText: 'Village / Location',
+              const SizedBox(height: 12),
+              TextField(
+                controller: password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Password'),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: rentController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Rent Amount',
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: loading ? null : submit,
+                  child: loading
+                      ? const CircularProgressIndicator()
+                      : Text(isRegister ? 'Register' : 'Login'),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: descriptionController,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
+              TextButton(
+                onPressed: loading
+                    ? null
+                    : () => setState(() => isRegister = !isRegister),
+                child: Text(
+                  isRegister
+                      ? 'Already have an account? Login'
+                      : 'New user? Create account',
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: loading ? null : saveListing,
-                child: loading
-                    ? const CircularProgressIndicator()
-                    : const Text('Save Listing'),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+// ---------------- HOME ----------------
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int tab = 0;
+
+  Future<bool> isAdmin() async {
+    final uid = auth.currentUser!.uid;
+    final doc = await db.collection('admins').doc(uid).get();
+    return doc.exists;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      const ListingsScreen(),
+      const MyBookingsScreen(),
+      const ProfileScreen(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Gaon Rental'),
+        actions: [
+          IconButton(
+            tooltip: 'Logout',
+            onPressed: () async => auth.signOut(),
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      body: pages[tab],
+      floatingActionButton: tab == 0
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AddListingScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Listing'),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (value) => setState(() => tab = value),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month),
+            label: 'My Bookings',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- LISTINGS ----------------
+
+class ListingsScreen extends StatelessWidget {
+  const ListingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: db.collection('listings').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text(errorMessage(snapshot.error!)));
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data!.docs.toList();
+
+        docs.sort((a, b) {
+          final at = a.data()['createdAt'] as Timestamp?;
+          final bt = b.data()['createdAt'] as Timestamp?;
+          return (bt?.millisecondsSinceEpoch ?? 0)
+              .compareTo(at?.millisecondsSinceEpoch ?? 0);
+        });
+
+        if (docs.isEmpty) {
+          return const Center(
+            child: Text('Abhi koi rental listing available nahi hai.'),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final doc = docs[index];
+            final data = doc.data();
+
+            return ListingCard(
+              id: doc.id,
+              data: data,
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class ListingCard extends StatelessWidget {
+  final String id;
+  final Map<String, dynamic> data;
+
+  const ListingCard({
+    super.key,
+    required this.id,
+    required this.data,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl = (data['imageUrl'] ?? '').toString();
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (imageUrl.isNotEmpty)
+            Image.network(
+              imageUrl,
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox(
+                height: 100,
+                child: Center(child: Icon(Icons.broken_image)),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (data['title'] ?? 'Rental').toString(),
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text('Category: ${data['category'] ?? '-'}'),
+                Text('Location: ${data['location'] ?? '-'}'),
+                Text(
+                  'Rent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green,
+                  ),
+                ),
+                if ((data['description'] ?? '').toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(data['description'].toString()),
+                  ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () async {
+                      final user = auth.currentUser;
+                      if (user == null) return;
+
+                      if (data['ownerId'] == user.uid) {
+                        showMessage(context, 'Apni listing book nahi kar sakte.');
+                        return;
+                      }
+
+                      try {
+                        await db.collection('bookings').add({
+                          'listingId': id,
+                          'title': data['title'] ?? '',
+                          'category': data['category'] ?? '',
+                          'rent': data['rent'] ?? 0,
+                          'unit': data['unit'] ?? 'day',
+                          'ownerId': data['ownerId'],
+                          'renterId': user.uid,
+                          'renterEmail': user.email ?? '',
+                          'status': 'pending',
+                          'paymentStatus': 'unpaid',
+                          'createdAt': FieldValue.serverTimestamp(),
+                        });
+
+                        if (context.mounted) {
+                          showMessage(context, 'Booking request bhej di gayi.');
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          showMessage(context, errorMessage(e));
+                        }
+                      }
+                    },
+                    child: const Text('Book Now'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- ADD LISTING ----------------
+
+class AddListingScreen extends StatefulWidget {
+  const AddListingScreen({super.key});
+
+  @override
+  State<AddListingScreen> createState() => _AddListingScreenState();
+}
+
+class _AddListingScreenState extends State<AddListingScreen> {
+  final title = TextEditingController();
+  final location = TextEditingController();
+  final rent = TextEditingController();
+  final description = TextEditingController();
+  final imageUrl = TextEditingController();
+
+  String category = 'Room';
+  String unit = 'day';
+  bool loading = false;
+
+  final categories = const [
+    'Room',
+    'House',
+    'Shop',
+    'Vehicle',
+    'Agriculture Equipment',
+    'Land',
+    'Other',
+  ];
+
+  Future<void> saveListing() async {
+    if (title.text.trim().isEmpty ||
+        location.text.trim().isEmpty ||
+        rent.text.trim().isEmpty) {
+      showMessage(context, 'Title, location aur rent zaroor bharo.');
+      return;
+    }
+
+    final amount = double.tryParse(rent.text.trim());
+    if (amount == null || amount <= 0) {
+      showMessage(context, 'Sahi rent amount bharo.');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      final user = auth.currentUser!;
+
+      await db.collection('listings').add({
+        'title': title.text.trim(),
+        'category': category,
+        'location': location.text.trim(),
+        'rent': amount,
+        'unit': unit,
+        'description': description.text.trim(),
+        'imageUrl': imageUrl.text.trim(),
+        'ownerId': user.uid,
+        'ownerEmail': user.email ?? '',
+        'status': 'available',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+      showMessage(context, 'Listing successfully add ho gayi.');
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) showMessage(context, errorMessage(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    title.dispose();
+    location.dispose();
+    rent.dispose();
+    description.dispose();
+    imageUrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add Rental Listing')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: title,
+            decoration: const InputDecoration(labelText: 'Listing title'),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: category,
+            decoration: const InputDecoration(labelText: 'Category'),
+            items: categories.map((item) {
+              return DropdownMenuItem(value: item, child: Text(item));
+            }).toList(),
+            onChanged: (value) {
+              if (value != null) setState(() => category = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: location,
+            decoration: const InputDecoration(
+              labelText: 'Village / Location',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: rent,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            decoration: const InputDecoration(labelText: 'Rent amount (₹)'),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: unit,
+            decoration: const InputDecoration(labelText: 'Rent unit'),
+            items: const [
+              DropdownMenuItem(value: 'day', child: Text('Per day')),
+              DropdownMenuItem(value: 'week', child: Text('Per week')),
+              DropdownMenuItem(value: 'month', child: Text('Per month')),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => unit = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: description,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Description'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: imageUrl,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'Photo URL (optional)',
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: loading ? null : saveListing,
+            child: loading
+                ? const CircularProgressIndicator()
+                : const Text('Save Listing'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- BOOKINGS ----------------
+
+class MyBookingsScreen extends StatelessWidget {
+  const MyBookingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser!.uid;
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.collection('admins').doc(uid).snapshots(),
+      builder: (context, adminSnapshot) {
+        final admin = adminSnapshot.data?.exists ?? false;
+
+        final query = admin
+            ? db.collection('bookings')
+            : db.collection('bookings').where('renterId', isEqualTo: uid);
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: query.snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: Text(errorMessage(snapshot.error!)));
+            }
+
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final docs = snapshot.data!.docs.toList();
+
+            docs.sort((a, b) {
+              final at = a.data()['createdAt'] as Timestamp?;
+              final bt = b.data()['createdAt'] as Timestamp?;
+              return (bt?.millisecondsSinceEpoch ?? 0)
+                  .compareTo(at?.millisecondsSinceEpoch ?? 0);
+            });
+
+            if (docs.isEmpty) {
+              return const Center(child: Text('Abhi koi booking nahi hai.'));
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: docs.length,
+              itemBuilder: (context, index) {
+                return BookingCard(
+                  doc: docs[index],
+                  admin: admin,
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class BookingCard extends StatelessWidget {
+  final QueryDocumentSnapshot<Map<String, dynamic>> doc;
+  final bool admin;
+
+  const BookingCard({
+    super.key,
+    required this.doc,
+    required this.admin,
+  });
+
+  Future<void> updateBooking(
+    BuildContext context,
+    String status,
+  ) async {
+    try {
+      await db.collection('bookings').doc(doc.id).update({
+        'status': status,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (context.mounted) showMessage(context, 'Booking update ho gayi.');
+    } catch (e) {
+      if (context.mounted) showMessage(context, errorMessage(e));
+    }
+  }
+
+  Future<void> updatePayment(
+    BuildContext context,
+    String status,
+  ) async {
+    try {
+  
