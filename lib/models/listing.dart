@@ -3,99 +3,102 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Listing {
   final String id;
-  final String ownerId;
   final String title;
-  final String description;
   final String category;
-  final String village;
-  final double price;
-  final String priceUnit;
-  final List<String> imageUrls;
-  final bool isAvailable;
-  final DateTime createdAt;
-  final DateTime updatedAt;
+  final String location;
+  final double rent;
+  final String unit;
+  final String description;
+  final String ownerId;
+  final String ownerEmail;
+  final DateTime? createdAt;
 
   const Listing({
     required this.id,
-    required this.ownerId,
     required this.title,
-    required this.description,
     required this.category,
-    required this.village,
-    required this.price,
-    required this.priceUnit,
-    this.imageUrls = const [],
-    this.isAvailable = true,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.location,
+    required this.rent,
+    required this.unit,
+    required this.description,
+    required this.ownerId,
+    required this.ownerEmail,
+    this.createdAt,
   });
 
-  factory Listing.fromMap(
-    String id,
-    Map<String, dynamic> map,
+  factory Listing.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> document,
   ) {
-    DateTime readDate(dynamic value) {
-      if (value is Timestamp) return value.toDate();
-      if (value is DateTime) return value;
-      return DateTime.fromMillisecondsSinceEpoch(0);
+    final data = document.data() ?? {};
+
+    final rawDate = data['createdAt'];
+    DateTime? date;
+
+    if (rawDate is Timestamp) {
+      date = rawDate.toDate();
+    } else if (rawDate is DateTime) {
+      date = rawDate;
+    }
+
+    return Listing(
+      id: document.id,
+      title: (data['title'] ?? '').toString(),
+      category: (data['category'] ?? '').toString(),
+      location: (data['location'] ?? '').toString(),
+      rent: _toDouble(data['rent']),
+      unit: (data['unit'] ?? 'day').toString(),
+      description: (data['description'] ?? '').toString(),
+      ownerId: (data['ownerId'] ?? '').toString(),
+      ownerEmail: (data['ownerEmail'] ?? '').toString(),
+      createdAt: date,
+    );
+  }
+
+  factory Listing.fromMap(
+    Map<String, dynamic> data, {
+    String id = '',
+  }) {
+    final rawDate = data['createdAt'];
+    DateTime? date;
+
+    if (rawDate is Timestamp) {
+      date = rawDate.toDate();
+    } else if (rawDate is DateTime) {
+      date = rawDate;
     }
 
     return Listing(
       id: id,
-      ownerId: map['ownerId']?.toString() ?? '',
-      title: map['title']?.toString() ?? '',
-      description: map['description']?.toString() ?? '',
-      category: map['category']?.toString() ?? '',
-      village: map['village']?.toString() ?? '',
-      price: (map['price'] as num?)?.toDouble() ?? 0,
-      priceUnit: map['priceUnit']?.toString() ?? 'day',
-      imageUrls: List<String>.from(map['imageUrls'] ?? []),
-      isAvailable: map['isAvailable'] as bool? ?? true,
-      createdAt: readDate(map['createdAt']),
-      updatedAt: readDate(map['updatedAt']),
+      title: (data['title'] ?? '').toString(),
+      category: (data['category'] ?? '').toString(),
+      location: (data['location'] ?? '').toString(),
+      rent: _toDouble(data['rent']),
+      unit: (data['unit'] ?? 'day').toString(),
+      description: (data['description'] ?? '').toString(),
+      ownerId: (data['ownerId'] ?? '').toString(),
+      ownerEmail: (data['ownerEmail'] ?? '').toString(),
+      createdAt: date,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'ownerId': ownerId,
       'title': title,
-      'description': description,
       'category': category,
-      'village': village,
-      'price': price,
-      'priceUnit': priceUnit,
-      'imageUrls': imageUrls,
-      'isAvailable': isAvailable,
-      'createdAt': Timestamp.fromDate(createdAt),
-      'updatedAt': Timestamp.fromDate(updatedAt),
+      'location': location,
+      'rent': rent,
+      'unit': unit,
+      'description': description,
+      'ownerId': ownerId,
+      'ownerEmail': ownerEmail,
+      'createdAt': createdAt == null
+          ? FieldValue.serverTimestamp()
+          : Timestamp.fromDate(createdAt!),
     };
   }
 
-  Listing copyWith({
-    String? title,
-    String? description,
-    String? category,
-    String? village,
-    double? price,
-    String? priceUnit,
-    List<String>? imageUrls,
-    bool? isAvailable,
-    DateTime? updatedAt,
-  }) {
-    return Listing(
-      id: id,
-      ownerId: ownerId,
-      title: title ?? this.title,
-      description: description ?? this.description,
-      category: category ?? this.category,
-      village: village ?? this.village,
-      price: price ?? this.price,
-      priceUnit: priceUnit ?? this.priceUnit,
-      imageUrls: imageUrls ?? this.imageUrls,
-      isAvailable: isAvailable ?? this.isAvailable,
-      createdAt: createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-    );
+  static double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0.0;
   }
 }
