@@ -687,3 +687,228 @@ class _AddListingScreenState extends State<AddListingScreen> {
                   .toList(),
               onChanged: (value) {
                 if (value != null) setState
+                  
+(() => category = value);
+  },
+),
+const SizedBox(height: 12),
+DropdownButtonFormField<String>(
+  value: unit,
+  decoration: const InputDecoration(labelText: 'Rent Unit'),
+  items: const ['Per Hour', 'Per Day', 'Per Week', 'Per Month']
+      .map((item) => DropdownMenuItem(
+            value: item,
+            child: Text(item),
+          ))
+      .toList(),
+  onChanged: (value) {
+    if (value != null) setState(() => unit = value);
+  },
+),
+const SizedBox(height: 12),
+TextFormField(
+  controller: descriptionController,
+  maxLines: 4,
+  decoration: const InputDecoration(
+    labelText: 'Description',
+    border: OutlineInputBorder(),
+  ),
+),
+const SizedBox(height: 20),
+SizedBox(
+  width: double.infinity,
+  child: ElevatedButton(
+    onPressed: loading ? null : saveListing,
+    child: loading
+        ? const CircularProgressIndicator()
+        : const Text('Save Listing'),
+  ),
+),
+],
+),
+),
+),
+);
+}
+}
+
+class MyListingsScreen extends StatelessWidget {
+  const MyListingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const Center(child: Text('Please login'));
+    }
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('listings')
+          .where('ownerId', isEqualTo: user.uid)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Text('Listings load nahi ho paayi'));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data!.docs;
+        if (docs.isEmpty) {
+          return const Center(child: Text('Aapki koi listing nahi hai'));
+        }
+
+        return ListView.builder(
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final data = docs[index].data();
+            return Card(
+              margin: const EdgeInsets.all(8),
+              child: ListTile(
+                title: Text(data['title']?.toString() ?? 'Untitled'),
+                subtitle: Text(
+                  '${data['location'] ?? ''} • ₹${data['rent'] ?? ''} ${data['unit'] ?? ''}',
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Delete listing?'),
+                        content: const Text(
+                          'Kya aap is listing ko delete karna chahte hain?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, true),
+                            child: const Text('Delete'),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (confirm == true) {
+                      await docs[index].reference.delete();
+                    }
+                  },
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class BookingsScreen extends StatelessWidget {
+  const BookingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const Center(child: Text('Please login'));
+    }
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('bookings')
+          .where('customerId', isEqualTo: user.uid)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Text('Bookings load nahi ho paayi'));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data!.docs;
+        if (docs.isEmpty) {
+          return const Center(child: Text('Abhi koi booking nahi hai'));
+        }
+
+        return ListView.builder(
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final data = docs[index].data();
+            return Card(
+              margin: const EdgeInsets.all(8),
+              child: ListTile(
+                title: Text(
+                  data['listingTitle']?.toString() ?? 'Rental booking',
+                ),
+                subtitle: Text(
+                  'Status: ${data['status']?.toString() ?? 'Pending'}',
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const Center(child: Text('Please login'));
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? {};
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const CircleAvatar(
+              radius: 38,
+              child: Icon(Icons.person, size: 42),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text(
+                data['name']?.toString() ?? user.email ?? 'User',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(child: Text(user.email ?? '')),
+            const SizedBox(height: 24),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Logout'),
+              onTap: () async {
+                await FirebaseAuth.instance.signOut();
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
