@@ -178,18 +178,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       : Text(isRegister ? 'Register' : 'Login'),
                 ),
               ),
+              
               TextButton(
-                onPressed: loading
-                    ? null
-                    : () => setState(() => isRegister = !isRegister),
-                child: Text(
-                  isRegister
-                      ? 'Already have an account? Login'
-                      : 'New user? Create account',
-                ),
-              ),
-            ],
-                          TextButton(
                 onPressed: loading
                     ? null
                     : () => setState(() => isRegister = !isRegister),
