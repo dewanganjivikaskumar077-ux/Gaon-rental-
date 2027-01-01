@@ -672,9 +672,108 @@ class BookingCard extends StatelessWidget {
     }
   }
 
+  
   Future<void> updatePayment(
     BuildContext context,
     String status,
   ) async {
     try {
-  
+      await db.collection('bookings').doc(doc.id).update({
+        'paymentStatus': status,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (context.mounted) {
+        showMessage(context, 'Payment status update ho gaya.');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        showMessage(context, errorMessage(e));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = doc.data();
+    final status = (data['status'] ?? 'pending').toString();
+    final paymentStatus =
+        (data['paymentStatus'] ?? 'unpaid').toString();
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              (data['title'] ?? 'Rental Booking').toString(),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Category: ${data['category'] ?? '-'}'),
+            Text(
+              'Rent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}',
+            ),
+            const SizedBox(height: 8),
+            Text('Booking Status: $status'),
+            Text('Payment Status: $paymentStatus'),
+            const SizedBox(height: 12),
+            if (admin) ...[
+              const Text(
+                'Booking Decision',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: status == 'accepted'
+                        ? null
+                        : () => updateBooking(context, 'accepted'),
+                    child: const Text('Accept'),
+                  ),
+                  OutlinedButton(
+                    onPressed: status == 'rejected'
+                        ? null
+                        : () => updateBooking(context, 'rejected'),
+                    child: const Text('Reject'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Payment Management',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton.tonal(
+                    onPressed: paymentStatus == 'paid'
+                        ? null
+                        : () => updatePayment(context, 'paid'),
+                    child: const Text('Mark Paid'),
+                  ),
+                  OutlinedButton(
+                    onPressed: paymentStatus == 'unpaid'
+                        ? null
+                        : () => updatePayment(context, 'unpaid'),
+                    child: const Text('Mark Unpaid'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
