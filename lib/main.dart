@@ -1043,6 +1043,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   @override
   void dispose() {
+    resendTimer?.cancel();
     phoneController.dispose();
     otpController.dispose();
     super.dispose();
