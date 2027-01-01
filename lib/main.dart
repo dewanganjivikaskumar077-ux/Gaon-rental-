@@ -1007,6 +1007,7 @@ class BookingCard extends StatelessWidget {
                 ),
               ],
             ],
+          ],
          ),
       ),
     );
