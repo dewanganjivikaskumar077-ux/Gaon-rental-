@@ -875,13 +875,34 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     linkingExistingAccount = auth.currentUser != null;
   }
   
-  void startResendCountdown() {
+    void startResendCountdown() {
     resendTimer?.cancel();
 
     setState(() {
       resendSeconds = 60;
     });
-  }
+
+    resendTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+
+        if (resendSeconds <= 1) {
+          timer.cancel();
+          setState(() {
+            resendSeconds = 0;
+          });
+        } else {
+          setState(() {
+            resendSeconds--;
+          });
+        }
+      },
+    );
+    }
   
   Future<void> sendOtp() async {
     final phone = phoneController.text.trim();
