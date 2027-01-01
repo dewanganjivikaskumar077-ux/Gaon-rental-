@@ -235,12 +235,31 @@ class _HomeScreenState extends State<HomeScreen> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: db.collection('admins').doc(uid).snapshots(),
       builder: (context, adminSnapshot) {
-        if (!adminSnapshot.hasData) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
+        if (adminSnapshot.hasError) {
+  return Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'Firestore Error: ${adminSnapshot.error}',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ),
+  );
+}
 
+if (adminSnapshot.connectionState == ConnectionState.waiting) {
+  return const Scaffold(
+    body: Center(child: CircularProgressIndicator()),
+  );
+}
+
+if (!adminSnapshot.hasData) {
+  return const Scaffold(
+    body: Center(child: Text('Admin data not available')),
+  );
+}
         final admin = adminSnapshot.data!.exists;
 
         final pages = <Widget>[
