@@ -955,7 +955,8 @@ class BookingCard extends StatelessWidget {
             Text('Booking Status: $status'),
             Text('Payment Status: $paymentStatus'),
             const SizedBox(height: 12),
-            if (admin) ...[
+            
+            if (admin || isOwner) ...[
               const Text(
                 'Booking Decision',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -966,7 +967,7 @@ class BookingCard extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   FilledButton(
-                    onPressed: status == 'accepted'
+                    onPressed: status == 'approved'
                         ? null
                         : () => updateBooking(context, 'accepted'),
                     child: const Text('Accept'),
@@ -979,32 +980,33 @@ class BookingCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Payment Management',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  FilledButton.tonal(
-                    onPressed: paymentStatus == 'paid'
-                        ? null
-                        : () => updatePayment(context, 'paid'),
-                    child: const Text('Mark Paid'),
-                  ),
-                  OutlinedButton(
-                    onPressed: paymentStatus == 'unpaid'
-                        ? null
-                        : () => updatePayment(context, 'unpaid'),
-                    child: const Text('Mark Unpaid'),
-                  ),
-                ],
-              ),
+              if (admin) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Payment Management',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    FilledButton.tonal(
+                      onPressed: paymentStatus == 'paid'
+                          ? null
+                          : () => updatePayment(context, 'paid'),
+                      child: const Text('Mark Paid'),
+                    ),
+                    OutlinedButton(
+                      onPressed: paymentStatus == 'unpaid'
+                          ? null
+                          : () => updatePayment(context, 'unpaid'),
+                      child: const Text('Mark Unpaid'),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
-        ),
+         ),
       ),
     );
   }
