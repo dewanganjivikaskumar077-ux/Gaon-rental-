@@ -63,7 +63,10 @@ jobs:
       - name: Add Firebase packages
         run: |
           flutter pub add firebase_core cloud_firestore firebase_auth
-
+          
+      - name: Generate App Icon
+        run: dart run flutter_launcher_icons
+        
       - name: Configure Firebase Android
         run: |
           test -f google-services.json
