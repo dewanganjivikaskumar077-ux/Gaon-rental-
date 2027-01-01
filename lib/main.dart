@@ -906,6 +906,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   
   Future<void> sendOtp({bool isResend = false}) async {
     final phone = phoneController.text.trim();
+    if (isResend && resendSeconds > 0) return;
 
     if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)) {
       showMessage(
