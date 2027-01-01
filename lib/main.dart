@@ -572,9 +572,45 @@ class _ListingCardState extends State<ListingCard> {
     final user = auth.currentUser;
     if (user == null || bookingLoading) return;
 
+    final ownerId = (widget.data['ownerId'] ?? '').toString().trim();
+    if (ownerId.isEmpty) {
+      showMessage(context, 'This listing is missing owner information.');
+      return;
+    }
+    if (ownerId == user.uid) {
+      showMessage(context, 'You cannot book your own listing.');
+      return;
+    }
+
     setState(() => bookingLoading = true);
 
     try {
+      // Read only this customer's bookings, then prevent another active
+      // request for the same listing.
+      final myBookings = await db
+          .collection('bookings')
+          .where('renterId', isEqualTo: user.uid)
+          .get();
+      final alreadyBooked = myBookings.docs.any((booking) {
+        final bookingData = booking.data();
+        final status =
+            (bookingData['status'] ?? 'pending').toString().toLowerCase();
+        return bookingData['listingId'] == widget.id &&
+            (status == 'pending' ||
+                status == 'approved' ||
+                status == 'accepted');
+      });
+
+      if (alreadyBooked) {
+        if (mounted) {
+          showMessage(
+            context,
+            'You already have an active booking request for this listing.',
+          );
+        }
+        return;
+      }
+
       await db.collection('bookings').add({
         'listingId': widget.id,
         'title': widget.data['title'] ?? '',
@@ -584,7 +620,7 @@ class _ListingCardState extends State<ListingCard> {
         'imageUrl': widget.data['imageUrl'] ?? '',
         'rent': widget.data['rent'] ?? 0,
         'unit': widget.data['unit'] ?? 'day',
-        'ownerId': widget.data['ownerId'],
+        'ownerId': ownerId,
         'renterId': user.uid,
         'renterEmail': user.email ?? '',
         'status': 'pending',
