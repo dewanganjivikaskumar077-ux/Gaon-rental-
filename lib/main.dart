@@ -882,20 +882,25 @@ class BookingCard extends StatelessWidget {
     required this.admin,
   });
 
-  Future<void> updateBooking(
+    Future<void> updateBooking(
     BuildContext context,
     String status,
   ) async {
     try {
       await db.collection('bookings').doc(doc.id).update({
-        'status': status,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'status': status == 'accepted' ? 'approved' : status,
+        'decisionAt': FieldValue.serverTimestamp(),
       });
-      if (context.mounted) showMessage(context, 'Booking update ho gayi.');
+
+      if (context.mounted) {
+        showMessage(context, 'Booking update ho gayi.');
+      }
     } catch (e) {
-      if (context.mounted) showMessage(context, errorMessage(e));
+      if (context.mounted) {
+        showMessage(context, errorMessage(e));
+      }
     }
-  }
+    }
 
   
   Future<void> updatePayment(
