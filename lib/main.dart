@@ -998,6 +998,51 @@ class BookingCard extends StatelessWidget {
     );
   }
 }
+// ---------------- OWNER BOOKINGS ----------------
+
+class OwnerBookingsScreen extends StatelessWidget {
+  const OwnerBookingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser!.uid;
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: db
+          .collection('bookings')
+          .where('ownerId', isEqualTo: uid)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text(errorMessage(snapshot.error!)));
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data!.docs;
+
+        if (docs.isEmpty) {
+          return const Center(
+            child: Text('Aapki listing par abhi koi booking nahi aayi.'),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            return BookingCard(
+              doc: docs[index],
+              admin: false,
+            );
+          },
+        );
+      },
+    );
+  }
+}
 // ---------------- PROFILE ----------------
 
 class ProfileScreen extends StatelessWidget {
