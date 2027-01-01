@@ -219,6 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = [
   const CustomerDashboardScreen(),
   const MyBookingsScreen(),
+  const OwnerBookingsScreen(),
   const ProfileScreen(),
 ];
 
