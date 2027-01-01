@@ -859,6 +859,9 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   final otpController = TextEditingController();
 
   String? verificationId;
+  int? resendToken;
+int resendSeconds = 0;
+Timer? resendTimer;
   bool sending = false;
   bool verifying = false;
   bool codeSent = false;
