@@ -36,6 +36,30 @@ jobs:
           flutter create --project-name gav_rental --platforms=android .
           cp /tmp/gav_rental_main.dart lib/main.dart
 
+      - name: Set Android App Name
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if not manifest.exists():
+              raise Exception("AndroidManifest.xml not found")
+
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+
+          app = root.find("application")
+          if app is None:
+              raise Exception("Application tag not found")
+
+          app.set("{http://schemas.android.com/apk/res/android}label", "Gaon Rental")
+
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("App name set to Gaon Rental")
+          PY
+          
       - name: Add Firebase packages
         run: |
           flutter pub add firebase_core cloud_firestore firebase_auth
