@@ -261,6 +261,10 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.calendar_month),
             label: 'My Bookings',
           ),
+                    NavigationDestination(
+            icon: Icon(Icons.home_work),
+            label: 'Dashbord',
+          ),
           NavigationDestination(
             icon: Icon(Icons.person),
             label: 'Profile',
