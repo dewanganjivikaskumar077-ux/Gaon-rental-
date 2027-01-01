@@ -270,6 +270,226 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// ---------------- CUSTOMER DASHBOARD ----------------
+
+class CustomerDashboardScreen extends StatefulWidget {
+  const CustomerDashboardScreen({super.key});
+
+  @override
+  State<CustomerDashboardScreen> createState() =>
+      _CustomerDashboardScreenState();
+}
+
+class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
+  final searchController = TextEditingController();
+  String selectedCategory = 'All';
+  String selectedSort = 'Newest';
+
+  final categories = const [
+    'All',
+    'Room',
+    'House',
+    'Shop',
+    'Vehicle',
+    'Agriculture Equipment',
+    'Land',
+    'Other',
+  ];
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: db.collection('listings').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text(errorMessage(snapshot.error!)));
+        }
+
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data!.docs.where((doc) {
+          final data = doc.data();
+          final query = searchController.text.trim().toLowerCase();
+          final title = (data['title'] ?? '').toString().toLowerCase();
+          final category = (data['category'] ?? '').toString();
+          final location = (data['location'] ?? '').toString().toLowerCase();
+
+          final matchesSearch = query.isEmpty ||
+              title.contains(query) ||
+              category.toLowerCase().contains(query) ||
+              location.contains(query);
+
+          final matchesCategory = selectedCategory == 'All' ||
+              category == selectedCategory;
+
+          return matchesSearch && matchesCategory;
+        }).toList();
+
+        docs.sort((a, b) {
+          final aData = a.data();
+          final bData = b.data();
+
+          if (selectedSort == 'Low to High' ||
+              selectedSort == 'High to Low') {
+            final aRent = (aData['rent'] as num?)?.toDouble() ?? 0;
+            final bRent = (bData['rent'] as num?)?.toDouble() ?? 0;
+
+            return selectedSort == 'Low to High'
+                ? aRent.compareTo(bRent)
+                : bRent.compareTo(aRent);
+          }
+
+          final aTime = aData['createdAt'] as Timestamp?;
+          final bTime = bData['createdAt'] as Timestamp?;
+
+          return (bTime?.millisecondsSinceEpoch ?? 0)
+              .compareTo(aTime?.millisecondsSinceEpoch ?? 0);
+        });
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(left: 4, bottom: 12),
+              child: Text(
+                'Namaste!',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+
+            // SEARCH BAR
+            TextField(
+              controller: searchController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search by name, category or location',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () {
+                          searchController.clear();
+                          setState(() {});
+                        },
+                        icon: const Icon(Icons.clear),
+                      ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // FILTER AND SORT
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: selectedCategory,
+                    decoration: const InputDecoration(
+                      labelText: 'Category Filter',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    items: categories.map((item) {
+                      return DropdownMenuItem(
+                        value: item,
+                        child: Text(
+                          item,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => selectedCategory = value);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: selectedSort,
+                    decoration: const InputDecoration(
+                      labelText: 'Sort By',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'Newest',
+                        child: Text('Newest'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Low to High',
+                        child: Text('Low to High'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'High to Low',
+                        child: Text('High to Low'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => selectedSort = value);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 18),
+
+            const Padding(
+              padding: EdgeInsets.only(left: 4, bottom: 10),
+              child: Text(
+                'Available Rentals',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+
+            if (docs.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 35),
+                child: Center(
+                  child: Text('Koi matching rental listing nahi mili.'),
+                ),
+              )
+            else
+              ...docs.map(
+                (doc) => ListingCard(
+                  id: doc.id,
+                  data: doc.data(),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 // ---------------- LISTINGS ----------------
 
 class ListingsScreen extends StatelessWidget {
