@@ -928,13 +928,16 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
             showMessage(context, errorMessage(error));
           }
         },
-        codeSent: (id, resendToken) {
+                codeSent: (id, token) {
           if (!mounted) return;
 
           setState(() {
             verificationId = id;
+            resendToken = token;
             codeSent = true;
           });
+
+          startResendCountdown();
 
           showMessage(context, 'OTP bhej diya gaya hai.');
         },
