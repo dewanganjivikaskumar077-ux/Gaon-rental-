@@ -235,19 +235,33 @@ class _HomeScreenState extends State<HomeScreen> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: db.collection('admins').doc(uid).snapshots(),
       builder: (context, adminSnapshot) {
-        if (adminSnapshot.hasError) {
+        
+if (adminSnapshot.hasError) {
+  final currentUser = auth.currentUser;
+  final projectId = Firebase.app().options.projectId;
+  final uid = currentUser?.uid ?? 'NO_UID';
+
   return Scaffold(
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          'Firestore Error: ${adminSnapshot.error}',
-          textAlign: TextAlign.center,
-        ),
+    appBar: AppBar(
+      title: const Text('Firebase Diagnostic'),
+    ),
+    body: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: SelectableText(
+        'FIRESTORE ERROR:\n'
+        '${adminSnapshot.error}\n\n'
+        'PROJECT ID:\n'
+        '$projectId\n\n'
+        'LOGIN UID:\n'
+        '$uid\n\n'
+        'DOCUMENT PATH:\n'
+        'admins/$uid',
+        style: const TextStyle(fontSize: 16),
       ),
     ),
   );
 }
+        
 
 if (adminSnapshot.connectionState == ConnectionState.waiting) {
   return const Scaffold(
