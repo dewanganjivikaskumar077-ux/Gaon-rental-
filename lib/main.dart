@@ -267,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
                     NavigationDestination(
             icon: Icon(Icons.home_work),
-            label: 'owner booking',
+            label: 'Owner Bookings',
           ),
           NavigationDestination(
             icon: Icon(Icons.person),
@@ -1042,7 +1042,7 @@ class BookingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = doc.data();
-    final status = (data['status'] ?? 'pending').toString();
+    final status = (data['status'] ?? 'pending').toString().toLowerCase();
     final paymentStatus =
         (data['paymentStatus'] ?? 'unpaid').toString();
 
@@ -1066,8 +1066,32 @@ class BookingCard extends StatelessWidget {
               'Rent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}',
             ),
             const SizedBox(height: 8),
-            Text('Booking Status: $status'),
-            Text('Payment Status: $paymentStatus'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Chip(
+                  avatar: const Icon(Icons.info_outline, size: 16),
+                  label: Text(status.toUpperCase()),
+                ),
+                Chip(
+                  avatar: const Icon(Icons.payments_outlined, size: 16),
+                  label: Text('Payment: $paymentStatus'),
+                ),
+              ],
+            ),
+            if ((data['location'] ?? '').toString().isNotEmpty)
+              Text('Location: ${data['location']}'),
+            if ((data['description'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Details: ${data['description']}'),
+              ),
+            if (isOwner && (data['renterEmail'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Booked by: ${data['renterEmail']}'),
+              ),
             const SizedBox(height: 12),
             
             if (admin || isOwner) ...[
@@ -1080,17 +1104,19 @@ class BookingCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton(
-                    onPressed: status != 'pending'
-                        ? null
-                        : () => updateBooking(context, 'accepted'),
-                    child: const Text('Accept'),
+                  FilledButton.icon(
+                    onPressed: status == 'pending'
+                        ? () => updateBooking(context, 'accepted')
+                        : null,
+                    icon: const Icon(Icons.check),
+                    label: const Text('Accept'),
                   ),
-                  OutlinedButton(
-                    onPressed: status != 'pending'
-                        ? null
-                        : () => updateBooking(context, 'rejected'),
-                    child: const Text('Reject'),
+                  OutlinedButton.icon(
+                    onPressed: status == 'pending'
+                        ? () => updateBooking(context, 'rejected')
+                        : null,
+                    icon: const Icon(Icons.close),
+                    label: const Text('Reject'),
                   ),
                     
                 ],
@@ -1154,7 +1180,25 @@ class OwnerBookingsScreen extends StatelessWidget {
 
         if (docs.isEmpty) {
           return const Center(
-            child: Text('Aapki listing par abhi koi booking nahi aayi.'),
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.inbox_outlined, size: 54),
+                  SizedBox(height: 12),
+                  Text(
+                    'No booking requests yet',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Customer booking karega to request yahan dikhegi.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
           );
         }
 
