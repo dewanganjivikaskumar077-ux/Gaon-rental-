@@ -22,8 +22,15 @@ class GavRentalApp extends StatelessWidget {
       title: 'Gaon Rental',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF173B67)),
         useMaterial3: true,
+        splashFactory: InkSparkle.splashFactory,
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            animationDuration: const Duration(milliseconds: 180),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
         inputDecorationTheme: const InputDecorationTheme(
           border: OutlineInputBorder(),
         ),
@@ -212,69 +219,64 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
 
-  Future<bool> isAdmin() async {
-    final uid = auth.currentUser!.uid;
-    final doc = await db.collection('admins').doc(uid).get();
-    return doc.exists;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final pages = [
-  const CustomerDashboardScreen(),
-  const MyBookingsScreen(),
-  const OwnerBookingsScreen(),
-  const ProfileScreen(),
-];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gaon Rental'),
-        actions: [
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: () async => auth.signOut(),
-            icon: const Icon(Icons.logout),
+    final uid = auth.currentUser!.uid;
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.collection('admins').doc(uid).snapshots(),
+      builder: (context, adminSnapshot) {
+        final isAuthorizedAdmin = adminSnapshot.data?.exists ?? false;
+        final destinations = <NavigationDestination>[
+          const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          const NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'My Bookings'),
+          if (isAuthorizedAdmin)
+            const NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Admin')
+          else
+            const NavigationDestination(icon: Icon(Icons.home_work_outlined), selectedIcon: Icon(Icons.home_work), label: 'Owner Bookings'),
+          const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+        ];
+        final pages = <Widget>[
+          const CustomerDashboardScreen(),
+          const MyBookingsScreen(),
+          if (isAuthorizedAdmin) const AdminDashboardScreen() else const OwnerBookingsScreen(),
+          const ProfileScreen(),
+        ];
+        if (tab >= pages.length) tab = 0;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Gaon Rental'),
+            actions: [
+              IconButton(
+                tooltip: 'Logout',
+                onPressed: () async => auth.signOut(),
+                icon: const Icon(Icons.logout),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: pages[tab],
-      floatingActionButton: tab == 0
-          ? FloatingActionButton.extended(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AddListingScreen(),
+          body: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]),
+          ),
+          floatingActionButton: tab == 0
+              ? FloatingActionButton.extended(
+                  backgroundColor: const Color(0xFF176B55),
+                  foregroundColor: Colors.white,
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AddListingScreen()),
                   ),
-                );
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Add Listing'),
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (value) => setState(() => tab = value),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home),
-            label: 'Home',
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Listing'),
+                )
+              : null,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: tab,
+            onDestinationSelected: (value) => setState(() => tab = value),
+            destinations: destinations,
           ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month),
-            label: 'My Bookings',
-          ),
-                    NavigationDestination(
-            icon: Icon(Icons.home_work),
-            label: 'Owner Bookings',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -611,6 +613,12 @@ class _ListingCardState extends State<ListingCard> {
         return;
       }
 
+      final userProfile = await db.collection('users').doc(user.uid).get();
+      final renterName = (userProfile.data()?['name'] ??
+              user.displayName ??
+              user.email ??
+              'Customer').toString();
+
       await db.collection('bookings').add({
         'listingId': widget.id,
         'title': widget.data['title'] ?? '',
@@ -623,8 +631,8 @@ class _ListingCardState extends State<ListingCard> {
         'ownerId': ownerId,
         'renterId': user.uid,
         'renterEmail': user.email ?? '',
+        'renterName': renterName,
         'status': 'pending',
-        'paymentStatus': 'unpaid',
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -1034,44 +1042,19 @@ class BookingCard extends StatelessWidget {
     this.isOwner = false,
   });
 
-    Future<void> updateBooking(
-    BuildContext context,
-    String status,
-  ) async {
+  Future<void> updateBooking(BuildContext context, String status) async {
     try {
       await db.collection('bookings').doc(doc.id).update({
         'status': status == 'accepted' ? 'approved' : status,
         'decisionAt': FieldValue.serverTimestamp(),
       });
-
       if (context.mounted) {
-        showMessage(context, 'Booking update ho gayi.');
+        showMessage(context, status == 'rejected'
+            ? 'Booking reject kar di gayi.'
+            : 'Booking accept kar li gayi.');
       }
     } catch (e) {
-      if (context.mounted) {
-        showMessage(context, errorMessage(e));
-      }
-    }
-    }
-
-  
-  Future<void> updatePayment(
-    BuildContext context,
-    String status,
-  ) async {
-    try {
-      await db.collection('bookings').doc(doc.id).update({
-        'paymentStatus': status,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      if (context.mounted) {
-        showMessage(context, 'Payment status update ho gaya.');
-      }
-    } catch (e) {
-      if (context.mounted) {
-        showMessage(context, errorMessage(e));
-      }
+      if (context.mounted) showMessage(context, errorMessage(e));
     }
   }
 
@@ -1079,8 +1062,9 @@ class BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = doc.data();
     final status = (data['status'] ?? 'pending').toString().toLowerCase();
-    final paymentStatus =
-        (data['paymentStatus'] ?? 'unpaid').toString();
+    final statusColor = status == 'approved' || status == 'accepted'
+        ? const Color(0xFF16834A)
+        : status == 'rejected' ? const Color(0xFFC0392B) : const Color(0xFFB7791F);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1089,106 +1073,196 @@ class BookingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              (data['title'] ?? 'Rental Booking').toString(),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            Text((data['title'] ?? 'Rental Booking').toString(),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
+            Text('Customer: ${data['renterName'] ?? data['renterEmail'] ?? 'Customer'}'),
             Text('Category: ${data['category'] ?? '-'}'),
-            Text(
-              'Rent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}',
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                Chip(
-                  avatar: const Icon(Icons.info_outline, size: 16),
-                  label: Text(status.toUpperCase()),
-                ),
-                Chip(
-                  avatar: const Icon(Icons.payments_outlined, size: 16),
-                  label: Text('Payment: $paymentStatus'),
-                ),
-              ],
-            ),
+            Text('Rent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}'),
             if ((data['location'] ?? '').toString().isNotEmpty)
               Text('Location: ${data['location']}'),
+            if (data['createdAt'] is Timestamp)
+              Text('Booking date: ${(data['createdAt'] as Timestamp).toDate().toLocal().toString().split('.').first}'),
+            const SizedBox(height: 8),
+            Chip(
+              avatar: Icon(Icons.circle, size: 11, color: statusColor),
+              label: Text(status.toUpperCase()),
+              backgroundColor: statusColor.withValues(alpha: 0.10),
+            ),
             if ((data['description'] ?? '').toString().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text('Details: ${data['description']}'),
               ),
-            if (isOwner && (data['renterEmail'] ?? '').toString().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text('Booked by: ${data['renterEmail']}'),
-              ),
-            const SizedBox(height: 12),
-            
             if (admin || isOwner) ...[
-              const Text(
-                'Booking Decision',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              const SizedBox(height: 10),
+              const Text('Booking Decision', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Wrap(
-                spacing: 8,
+                spacing: 9,
                 runSpacing: 8,
                 children: [
                   FilledButton.icon(
-                    onPressed: status == 'pending'
-                        ? () => updateBooking(context, 'accepted')
-                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF16834A),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: status == 'pending' ? () => updateBooking(context, 'approved') : null,
                     icon: const Icon(Icons.check),
-                    label: const Text('Accept'),
+                    label: const Text('Accept Booking'),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: status == 'pending'
-                        ? () => updateBooking(context, 'rejected')
-                        : null,
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFC0392B),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: status == 'pending' ? () => updateBooking(context, 'rejected') : null,
                     icon: const Icon(Icons.close),
-                    label: const Text('Reject'),
+                    label: const Text('Reject Booking'),
                   ),
-                    
                 ],
               ),
-              if (admin) ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'Payment Management',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    FilledButton.tonal(
-                      onPressed: paymentStatus == 'paid'
-                          ? null
-                          : () => updatePayment(context, 'paid'),
-                      child: const Text('Mark Paid'),
-                    ),
-                    OutlinedButton(
-                      onPressed: paymentStatus == 'unpaid'
-                          ? null
-                          : () => updatePayment(context, 'unpaid'),
-                      child: const Text('Mark Unpaid'),
-                    ),
-                  ],
-                ),
-              ],
             ],
           ],
-         ),
+        ),
       ),
     );
   }
 }
+
+// ---------------- ADMIN DASHBOARD ----------------
+class AdminDashboardScreen extends StatelessWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser!.uid;
+    final listingsStream = db.collection('listings').where('ownerId', isEqualTo: uid).snapshots();
+    final bookingsStream = db.collection('bookings').where('ownerId', isEqualTo: uid).snapshots();
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: listingsStream,
+      builder: (context, listingSnapshot) {
+        if (listingSnapshot.hasError) {
+          return Center(child: Text(errorMessage(listingSnapshot.error!)));
+        }
+        if (!listingSnapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final listings = listingSnapshot.data!.docs;
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: bookingsStream,
+          builder: (context, bookingSnapshot) {
+            if (bookingSnapshot.hasError) {
+              return Center(child: Text(errorMessage(bookingSnapshot.error!)));
+            }
+            if (!bookingSnapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final bookings = bookingSnapshot.data!.docs.toList()
+              ..sort((a, b) {
+                final at = a.data()['createdAt'] as Timestamp?;
+                final bt = b.data()['createdAt'] as Timestamp?;
+                return (bt?.millisecondsSinceEpoch ?? 0).compareTo(at?.millisecondsSinceEpoch ?? 0);
+              });
+            final pending = bookings.where((d) => (d.data()['status'] ?? 'pending').toString().toLowerCase() == 'pending').length;
+            final accepted = bookings.where((d) {
+              final s = (d.data()['status'] ?? '').toString().toLowerCase();
+              return s == 'approved' || s == 'accepted';
+            }).length;
+            final rejected = bookings.where((d) => (d.data()['status'] ?? '').toString().toLowerCase() == 'rejected').length;
+
+            Widget metric(String title, int value, Color color, IconData icon) {
+              return Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: color.withValues(alpha: 0.25)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, color: color),
+                  const SizedBox(height: 9),
+                  Text('$value', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: color)),
+                  Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                ]),
+              );
+            }
+
+            return ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                const Text('Business Overview', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.55,
+                  children: [
+                    metric('Total Saman', listings.length, const Color(0xFF245B9A), Icons.inventory_2_outlined),
+                    metric('Total Bookings', bookings.length, const Color(0xFF6546A5), Icons.calendar_month),
+                    metric('Pending Bookings', pending, const Color(0xFFB7791F), Icons.hourglass_top),
+                    metric('Accepted Bookings', accepted, const Color(0xFF16834A), Icons.check_circle_outline),
+                    metric('Rejected Bookings', rejected, const Color(0xFFC0392B), Icons.cancel_outlined),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Row(children: [
+                  const Expanded(child: Text('Recent Booking Requests', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+                  TextButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerBookingsScreen())),
+                    child: const Text('Booking History'),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                if (bookings.isEmpty)
+                  const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('Abhi koi booking request nahi hai.')))
+                else
+                  ...bookings.take(5).map((doc) => BookingCard(doc: doc, admin: false, isOwner: true)),
+                const SizedBox(height: 18),
+                const Text('Mere Saman Aur Unki Bookings', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                if (listings.isEmpty)
+                  const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('Abhi aapne koi saman list nahi kiya hai.')))
+                else
+                  ...listings.map((listing) {
+                    final data = listing.data();
+                    final count = bookings.where((b) => b.data()['listingId'] == listing.id).length;
+                    final photo = (data['imageUrl'] ?? '').toString();
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text((data['title'] ?? 'Saman').toString()),
+                            content: Text('Category: ${data['category'] ?? '-'}\nLocation: ${data['location'] ?? '-'}\nTotal bookings: $count\nRent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}'),
+                            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+                          ),
+                        ),
+                        child: ListTile(
+                          leading: photo.isEmpty
+                              ? const CircleAvatar(child: Icon(Icons.inventory_2))
+                              : CircleAvatar(backgroundImage: NetworkImage(photo)),
+                          title: Text((data['title'] ?? 'Rental').toString()),
+                          subtitle: Text('${data['category'] ?? '-'} • ${data['location'] ?? '-'}'),
+                          trailing: Chip(label: Text('$count bookings')),
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 // ---------------- OWNER BOOKINGS ----------------
 
 class OwnerBookingsScreen extends StatelessWidget {
