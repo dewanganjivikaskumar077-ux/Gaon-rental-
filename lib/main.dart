@@ -799,6 +799,10 @@ class _ListingCardState extends State<ListingCard> {
                         ),
                       ),
                       OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFC0392B),
+                          side: const BorderSide(color: Color(0xFFC0392B)),
+                        ),
                         onPressed: deleting ? null : deleteListing,
                         icon: deleting
                             ? const SizedBox(
@@ -815,6 +819,10 @@ class _ListingCardState extends State<ListingCard> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF176B55),
+                        foregroundColor: Colors.white,
+                      ),
                       onPressed: bookingLoading ? null : bookListing,
                       child: bookingLoading
                           ? const SizedBox(
@@ -983,6 +991,10 @@ class _AddListingScreenState extends State<AddListingScreen> {
           ),
           const SizedBox(height: 20),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF245B9A),
+              foregroundColor: Colors.white,
+            ),
             onPressed: loading ? null : saveListing,
             child: loading
                 ? const CircularProgressIndicator()
