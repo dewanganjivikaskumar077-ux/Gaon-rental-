@@ -920,6 +920,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     try {
       await auth.verifyPhoneNumber(
         phoneNumber: phone,
+        forceResendingToken: isResend ? resendToken : null,
         verificationCompleted: (credential) {
           _completeAuthentication(credential);
         },
