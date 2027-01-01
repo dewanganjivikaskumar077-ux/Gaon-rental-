@@ -875,11 +875,13 @@ class MyBookingsScreen extends StatelessWidget {
 class BookingCard extends StatelessWidget {
   final QueryDocumentSnapshot<Map<String, dynamic>> doc;
   final bool admin;
+  final bool isOwner;
 
   const BookingCard({
     super.key,
     required this.doc,
     required this.admin,
+    this.isOwner = false,
   });
 
     Future<void> updateBooking(
