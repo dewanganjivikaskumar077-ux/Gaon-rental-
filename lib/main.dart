@@ -244,62 +244,69 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final uid = auth.currentUser!.uid;
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: db.collection('admins').doc(uid).snapshots(),
-      builder: (context, adminSnapshot) {
-        final isAuthorizedAdmin = adminSnapshot.data?.exists ?? false;
-        final destinations = <NavigationDestination>[
-          const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          const NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'My Bookings'),
-          if (isAuthorizedAdmin)
-            const NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Admin')
-          else
-            const NavigationDestination(icon: Icon(Icons.home_work_outlined), selectedIcon: Icon(Icons.home_work), label: 'Owner Bookings'),
-          const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-        ];
-        final pages = <Widget>[
-          const CustomerDashboardScreen(),
-          const MyBookingsScreen(),
-          if (isAuthorizedAdmin) const AdminDashboardScreen() else const OwnerBookingsScreen(),
-          const ProfileScreen(),
-        ];
-        if (tab >= pages.length) tab = 0;
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Gaon Rental'),
-            actions: [
-              IconButton(
-                tooltip: 'Logout',
-                onPressed: () async => auth.signOut(),
-                icon: const Icon(Icons.logout),
+    final destinations = <NavigationDestination>[
+      const NavigationDestination(
+        icon: Icon(Icons.home_outlined),
+        selectedIcon: Icon(Icons.home),
+        label: 'Home',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.calendar_month_outlined),
+        selectedIcon: Icon(Icons.calendar_month),
+        label: 'My Bookings',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.dashboard_outlined),
+        selectedIcon: Icon(Icons.dashboard),
+        label: 'Admin Dashboard',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.person_outline),
+        selectedIcon: Icon(Icons.person),
+        label: 'Profile',
+      ),
+    ];
+
+    final pages = <Widget>[
+      const CustomerDashboardScreen(),
+      const MyBookingsScreen(),
+      const AdminDashboardScreen(),
+      const ProfileScreen(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Gaon Rental'),
+        actions: [
+          IconButton(
+            tooltip: 'Logout',
+            onPressed: () async => auth.signOut(),
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]),
+      ),
+      floatingActionButton: tab == 0
+          ? FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF176B55),
+              foregroundColor: Colors.white,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AddListingScreen()),
               ),
-            ],
-          ),
-          body: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]),
-          ),
-          floatingActionButton: tab == 0
-              ? FloatingActionButton.extended(
-                  backgroundColor: const Color(0xFF176B55),
-                  foregroundColor: Colors.white,
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const AddListingScreen()),
-                  ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Listing'),
-                )
-              : null,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: tab,
-            onDestinationSelected: (value) => setState(() => tab = value),
-            destinations: destinations,
-          ),
-        );
-      },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Listing'),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (value) => setState(() => tab = value),
+        destinations: destinations,
+      ),
     );
   }
 }
