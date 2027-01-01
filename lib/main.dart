@@ -217,10 +217,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const ListingsScreen(),
-      const MyBookingsScreen(),
-      const ProfileScreen(),
-    ];
+  const CustomerDashboardScreen(),
+  const MyBookingsScreen(),
+  const ProfileScreen(),
+];
 
     return Scaffold(
       appBar: AppBar(
