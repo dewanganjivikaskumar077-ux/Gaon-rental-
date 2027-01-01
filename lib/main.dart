@@ -263,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
                     NavigationDestination(
             icon: Icon(Icons.home_work),
-            label: 'Dashbord',
+            label: 'owner booking',
           ),
           NavigationDestination(
             icon: Icon(Icons.person),
