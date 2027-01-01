@@ -219,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = [
       const ListingsScreen(),
       const MyBookingsScreen(),
-      const ProfileScreen(),
+      ProfileScreen(),
     ];
 
     return Scaffold(
