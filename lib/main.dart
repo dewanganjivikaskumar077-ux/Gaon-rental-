@@ -970,14 +970,20 @@ class BookingCard extends StatelessWidget {
                     onPressed: status == 'approved'
                         ? null
                         : () => updateBooking(context, 'accepted'),
+                    
+                  FilledButton(
+                    onPressed: status != 'pending'
+                        ? null
+                        : () => updateBooking(context, 'accepted'),
                     child: const Text('Accept'),
                   ),
                   OutlinedButton(
-                    onPressed: status == 'rejected'
+                    onPressed: status != 'pending'
                         ? null
                         : () => updateBooking(context, 'rejected'),
                     child: const Text('Reject'),
                   ),
+                    
                 ],
               ),
               if (admin) ...[
