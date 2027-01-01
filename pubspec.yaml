@@ -17,6 +17,7 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+  flutter_launcher_icons: ^0.14.4
     sdk: flutter
 
 flutter:
