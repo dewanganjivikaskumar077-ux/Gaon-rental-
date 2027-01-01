@@ -267,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
                     NavigationDestination(
             icon: Icon(Icons.home_work),
-            label: 'owner booking',
+            label: 'Owner Bookings',
           ),
           NavigationDestination(
             icon: Icon(Icons.person),
@@ -550,7 +550,7 @@ class ListingsScreen extends StatelessWidget {
   }
 }
 
-class ListingCard extends StatelessWidget {
+class ListingCard extends StatefulWidget {
   final String id;
   final Map<String, dynamic> data;
 
@@ -561,8 +561,121 @@ class ListingCard extends StatelessWidget {
   });
 
   @override
+  State<ListingCard> createState() => _ListingCardState();
+}
+
+class _ListingCardState extends State<ListingCard> {
+  bool bookingLoading = false;
+  bool deleting = false;
+
+  Future<void> bookListing() async {
+    final user = auth.currentUser;
+    if (user == null || bookingLoading) return;
+
+    setState(() => bookingLoading = true);
+
+    try {
+      await db.collection('bookings').add({
+        'listingId': widget.id,
+        'title': widget.data['title'] ?? '',
+        'category': widget.data['category'] ?? '',
+        'location': widget.data['location'] ?? '',
+        'description': widget.data['description'] ?? '',
+        'imageUrl': widget.data['imageUrl'] ?? '',
+        'rent': widget.data['rent'] ?? 0,
+        'unit': widget.data['unit'] ?? 'day',
+        'ownerId': widget.data['ownerId'],
+        'renterId': user.uid,
+        'renterEmail': user.email ?? '',
+        'status': 'pending',
+        'paymentStatus': 'unpaid',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.check_circle, color: Colors.green, size: 42),
+          title: const Text('Booking Request Sent'),
+          content: const Text(
+            'Your booking is saved. Current status: PENDING. '
+            'You can track it in My Bookings.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) showMessage(context, errorMessage(e));
+    } finally {
+      if (mounted) setState(() => bookingLoading = false);
+    }
+  }
+
+  Future<void> deleteListing() async {
+    final user = auth.currentUser;
+    if (user == null || deleting) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this listing?'),
+        content: const Text(
+          'This listing can be deleted only when it has no booking records.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => deleting = true);
+    try {
+      final ownerBookings = await db
+          .collection('bookings')
+          .where('ownerId', isEqualTo: user.uid)
+          .get();
+
+      final hasBookings = ownerBookings.docs.any(
+        (booking) => booking.data()['listingId'] == widget.id,
+      );
+
+      if (hasBookings) {
+        showMessage(
+          context,
+          'This listing has booking history. It cannot be deleted.',
+        );
+        return;
+      }
+
+      await db.collection('listings').doc(widget.id).delete();
+      if (mounted) showMessage(context, 'Listing deleted successfully.');
+    } catch (e) {
+      if (mounted) showMessage(context, errorMessage(e));
+    } finally {
+      if (mounted) setState(() => deleting = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
     final imageUrl = (data['imageUrl'] ?? '').toString();
+    final isOwner = data['ownerId'] == auth.currentUser?.uid;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -609,45 +722,42 @@ class ListingCard extends StatelessWidget {
                     child: Text(data['description'].toString()),
                   ),
                 const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () async {
-                      final user = auth.currentUser;
-                      if (user == null) return;
-
-                      if (data['ownerId'] == user.uid) {
-                        showMessage(context, 'Apni listing book nahi kar sakte.');
-                        return;
-                      }
-
-                      try {
-                        await db.collection('bookings').add({
-                          'listingId': id,
-                          'title': data['title'] ?? '',
-                          'category': data['category'] ?? '',
-                          'rent': data['rent'] ?? 0,
-                          'unit': data['unit'] ?? 'day',
-                          'ownerId': data['ownerId'],
-                          'renterId': user.uid,
-                          'renterEmail': user.email ?? '',
-                          'status': 'pending',
-                          'paymentStatus': 'unpaid',
-                          'createdAt': FieldValue.serverTimestamp(),
-                        });
-
-                        if (context.mounted) {
-                          showMessage(context, 'Booking request bhej di gayi.');
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          showMessage(context, errorMessage(e));
-                        }
-                      }
-                    },
-                    child: const Text('Book Now'),
+                if (isOwner)
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Your Listing',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: deleting ? null : deleteListing,
+                        icon: deleting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.delete_outline),
+                        label: const Text('Delete'),
+                      ),
+                    ],
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: bookingLoading ? null : bookListing,
+                      child: bookingLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Book Now'),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -932,7 +1042,7 @@ class BookingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = doc.data();
-    final status = (data['status'] ?? 'pending').toString();
+    final status = (data['status'] ?? 'pending').toString().toLowerCase();
     final paymentStatus =
         (data['paymentStatus'] ?? 'unpaid').toString();
 
@@ -956,8 +1066,32 @@ class BookingCard extends StatelessWidget {
               'Rent: ₹${data['rent'] ?? '-'} / ${data['unit'] ?? 'day'}',
             ),
             const SizedBox(height: 8),
-            Text('Booking Status: $status'),
-            Text('Payment Status: $paymentStatus'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Chip(
+                  avatar: const Icon(Icons.info_outline, size: 16),
+                  label: Text(status.toUpperCase()),
+                ),
+                Chip(
+                  avatar: const Icon(Icons.payments_outlined, size: 16),
+                  label: Text('Payment: $paymentStatus'),
+                ),
+              ],
+            ),
+            if ((data['location'] ?? '').toString().isNotEmpty)
+              Text('Location: ${data['location']}'),
+            if ((data['description'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Details: ${data['description']}'),
+              ),
+            if (isOwner && (data['renterEmail'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Booked by: ${data['renterEmail']}'),
+              ),
             const SizedBox(height: 12),
             
             if (admin || isOwner) ...[
@@ -970,17 +1104,19 @@ class BookingCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton(
-                    onPressed: status != 'pending'
-                        ? null
-                        : () => updateBooking(context, 'accepted'),
-                    child: const Text('Accept'),
+                  FilledButton.icon(
+                    onPressed: status == 'pending'
+                        ? () => updateBooking(context, 'accepted')
+                        : null,
+                    icon: const Icon(Icons.check),
+                    label: const Text('Accept'),
                   ),
-                  OutlinedButton(
-                    onPressed: status != 'pending'
-                        ? null
-                        : () => updateBooking(context, 'rejected'),
-                    child: const Text('Reject'),
+                  OutlinedButton.icon(
+                    onPressed: status == 'pending'
+                        ? () => updateBooking(context, 'rejected')
+                        : null,
+                    icon: const Icon(Icons.close),
+                    label: const Text('Reject'),
                   ),
                     
                 ],
@@ -1044,7 +1180,25 @@ class OwnerBookingsScreen extends StatelessWidget {
 
         if (docs.isEmpty) {
           return const Center(
-            child: Text('Aapki listing par abhi koi booking nahi aayi.'),
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.inbox_outlined, size: 54),
+                  SizedBox(height: 12),
+                  Text(
+                    'No booking requests yet',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Customer booking karega to request yahan dikhegi.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
           );
         }
 

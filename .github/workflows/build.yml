@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+      - old-app-base
+      - feature/booking-flow-fixes
   workflow_dispatch:
 
 permissions:
