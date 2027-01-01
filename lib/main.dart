@@ -219,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = [
       const ListingsScreen(),
       const MyBookingsScreen(),
-      ProfileScreen(),
+      const ProfileScreen(),
     ];
 
     return Scaffold(
@@ -771,6 +771,46 @@ class BookingCard extends StatelessWidget {
                 ],
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+// ---------------- PROFILE ----------------
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = auth.currentUser;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.account_circle, size: 80),
+            const SizedBox(height: 16),
+            Text(
+              user?.displayName ?? 'User',
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(user?.email ?? 'Email available nahi hai'),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () async {
+                await auth.signOut();
+              },
+              icon: const Icon(Icons.logout),
+              label: const Text('Logout'),
+            ),
           ],
         ),
       ),
