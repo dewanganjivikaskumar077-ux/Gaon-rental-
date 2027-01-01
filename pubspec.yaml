@@ -20,10 +20,10 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
-flutter_launcher_icons:
+  uses-material-design: true
+  flutter_launcher_icons:
   android: true
   ios: false
   image_path: "file_00000000efd09211ad95be7800d24117.png"
   min_sdk_android: 21
-  uses-material-design: true
   
