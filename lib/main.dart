@@ -795,3 +795,268 @@ class BookingCard extends StatelessWidget {
     );
   }
 }
+
+// ---------------- PROFILE SCREEN ----------------
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = auth.currentUser;
+
+    if (user == null) {
+      return const Center(child: Text('User login nahi hai.'));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const CircleAvatar(
+          radius: 40,
+          child: Icon(Icons.person, size: 45),
+        ),
+        const SizedBox(height: 20),
+        Text('Email: ${user.email ?? "Phone account"}'),
+        const SizedBox(height: 10),
+        Text('Phone: ${user.phoneNumber ?? "Not linked"}'),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          icon: const Icon(Icons.phone_android),
+          label: Text(
+            user.phoneNumber == null
+                ? 'Link Phone Number'
+                : 'Phone Number Verified',
+          ),
+          onPressed: user.phoneNumber != null
+              ? null
+              : () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const PhoneAuthScreen(),
+                    ),
+                  );
+                },
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------- PHONE OTP AUTH ----------------
+
+class PhoneAuthScreen extends StatefulWidget {
+  const PhoneAuthScreen({super.key});
+
+  @override
+  State<PhoneAuthScreen> createState() => _PhoneAuthScreenState();
+}
+
+class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
+  final phoneController = TextEditingController();
+  final otpController = TextEditingController();
+
+  String? verificationId;
+  bool sending = false;
+  bool verifying = false;
+  bool codeSent = false;
+  bool finished = false;
+
+  late final bool linkingExistingAccount;
+
+  @override
+  void initState() {
+    super.initState();
+    linkingExistingAccount = auth.currentUser != null;
+  }
+
+  Future<void> sendOtp() async {
+    final phone = phoneController.text.trim();
+
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)) {
+      showMessage(
+        context,
+        'Country code ke saath number likho. Example: +919876543210',
+      );
+      return;
+    }
+
+    setState(() => sending = true);
+
+    try {
+      await auth.verifyPhoneNumber(
+        phoneNumber: phone,
+        verificationCompleted: (credential) {
+          _completeAuthentication(credential);
+        },
+        verificationFailed: (error) {
+          if (mounted) {
+            showMessage(context, errorMessage(error));
+          }
+        },
+        codeSent: (id, resendToken) {
+          if (!mounted) return;
+
+          setState(() {
+            verificationId = id;
+            codeSent = true;
+          });
+
+          showMessage(context, 'OTP bhej diya gaya hai.');
+        },
+        codeAutoRetrievalTimeout: (id) {
+          verificationId = id;
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, errorMessage(e));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => sending = false);
+      }
+    }
+  }
+
+  Future<void> verifyOtp() async {
+    final id = verificationId;
+    final otp = otpController.text.trim();
+
+    if (id == null) {
+      showMessage(context, 'Pehle OTP bhejo.');
+      return;
+    }
+
+    if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
+      showMessage(context, '6 digit OTP bharo.');
+      return;
+    }
+
+    final credential = PhoneAuthProvider.credential(
+      verificationId: id,
+      smsCode: otp,
+    );
+
+    await _completeAuthentication(credential);
+  }
+
+  Future<void> _completeAuthentication(
+    PhoneAuthCredential credential,
+  ) async {
+    if (finished || !mounted) return;
+
+    finished = true;
+    setState(() => verifying = true);
+
+    try {
+      UserCredential result;
+
+      if (linkingExistingAccount) {
+        final user = auth.currentUser;
+
+        if (user == null) {
+          throw Exception('Login session nahi mila. Dobara login karo.');
+        }
+
+        result = await user.linkWithCredential(credential);
+      } else {
+        result = await auth.signInWithCredential(credential);
+      }
+
+      final user = result.user;
+
+      if (user == null) {
+        throw Exception('Authentication complete nahi hua.');
+      }
+
+      await db.collection('users').doc(user.uid).set({
+        'phoneNumber': user.phoneNumber,
+        'phoneVerifiedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+
+      showMessage(
+        context,
+        linkingExistingAccount
+            ? 'Phone number account se link ho gaya.'
+            : 'Phone number se login successful.',
+      );
+
+      if (linkingExistingAccount) {
+        Navigator.pop(context);
+      } else {
+        Navigator.popUntil(context, (route) => route.isFirst);
+      }
+    } catch (e) {
+      finished = false;
+
+      if (mounted) {
+        showMessage(context, errorMessage(e));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => verifying = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    phoneController.dispose();
+    otpController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Phone Number Verification'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextField(
+            controller: phoneController,
+            keyboardType: TextInputType.phone,
+            enabled: !codeSent && !sending,
+            decoration: const InputDecoration(
+              labelText: 'Phone Number',
+              hintText: '+919876543210',
+            ),
+          ),
+          const SizedBox(height: 15),
+          FilledButton(
+            onPressed: sending || codeSent
+                ? null
+                : sendOtp,
+            child: sending
+                ? const CircularProgressIndicator()
+                : const Text('Send OTP'),
+          ),
+          if (codeSent) ...[
+            const SizedBox(height: 20),
+            TextField(
+              controller: otpController,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: const InputDecoration(
+                labelText: 'Enter 6 Digit OTP',
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: verifying ? null : verifyOtp,
+              child: verifying
+                  ? const CircularProgressIndicator()
+                  : const Text('Verify OTP'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
