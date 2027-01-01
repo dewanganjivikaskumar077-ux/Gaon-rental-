@@ -224,70 +224,95 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
 
-  Future<bool> isAdmin() async {
-    final uid = auth.currentUser!.uid;
-    final doc = await db.collection('admins').doc(uid).get();
-    return doc.exists;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      const ListingsScreen(),
-      const MyBookingsScreen(),
-      const ProfileScreen(),
-    ];
+    final uid = auth.currentUser!.uid;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gaon Rental'),
-        actions: [
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: () async => auth.signOut(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: pages[tab],
-      floatingActionButton: tab == 0
-          ? FloatingActionButton.extended(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AddListingScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Add Listing'),
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (value) => setState(() => tab = value),
-        destinations: const [
-          NavigationDestination(
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: db.collection('admins').doc(uid).snapshots(),
+      builder: (context, adminSnapshot) {
+        if (!adminSnapshot.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final admin = adminSnapshot.data!.exists;
+
+        final pages = <Widget>[
+          const ListingsScreen(),
+          const MyBookingsScreen(),
+          if (admin) const AdminDashboardScreen(),
+          const ProfileScreen(),
+        ];
+
+        final destinations = <NavigationDestination>[
+          const NavigationDestination(
             icon: Icon(Icons.home),
             label: 'Home',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.calendar_month),
             label: 'My Bookings',
           ),
-          NavigationDestination(
+          if (admin)
+            const NavigationDestination(
+              icon: Icon(Icons.dashboard),
+              label: 'Admin Dashboard',
+            ),
+          const NavigationDestination(
             icon: Icon(Icons.person),
             label: 'Profile',
           ),
-        ],
-      ),
+        ];
+
+        if (tab >= pages.length) {
+          tab = 0;
+        }
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Gaon Rental'),
+            actions: [
+              IconButton(
+                tooltip: 'Logout',
+                onPressed: () async => auth.signOut(),
+                icon: const Icon(Icons.logout),
+              ),
+            ],
+          ),
+          body: pages[tab],
+          floatingActionButton: tab == 0
+              ? FloatingActionButton.extended(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AddListingScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Listing'),
+                )
+              : null,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: tab,
+            onDestinationSelected: (value) {
+              setState(() => tab = value);
+            },
+            destinations: destinations,
+          ),
+        );
+      },
     );
   }
 }
+
 
 // ---------------- LISTINGS ----------------
 
