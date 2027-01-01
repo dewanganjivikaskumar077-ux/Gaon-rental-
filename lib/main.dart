@@ -860,8 +860,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   String? verificationId;
   int? resendToken;
-int resendSeconds = 0;
-Timer? resendTimer;
+  int resendSeconds = 0;
+  Timer? resendTimer;
   bool sending = false;
   bool verifying = false;
   bool codeSent = false;
