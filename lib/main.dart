@@ -27,8 +27,31 @@ class GavRentalApp extends StatelessWidget {
         splashFactory: InkSparkle.splashFactory,
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
+            elevation: 2,
+            animationDuration: const Duration(milliseconds: 180),
+            overlayColor: Colors.white24,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 2,
             animationDuration: const Duration(milliseconds: 180),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            animationDuration: const Duration(milliseconds: 180),
+            overlayColor: const Color(0x22173B67),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            animationDuration: const Duration(milliseconds: 180),
+            foregroundColor: const Color(0xFF173B67),
+            overlayColor: const Color(0x22173B67),
           ),
         ),
         inputDecorationTheme: const InputDecorationTheme(
