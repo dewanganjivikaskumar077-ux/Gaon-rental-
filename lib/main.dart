@@ -189,33 +189,34 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ],
-            TextButton(
-  onPressed: loading
-      ? null
-      : () => setState(() => isRegister = !isRegister),
-  child: Text(
-    isRegister
-        ? 'Already have an account? Login'
-        : 'New user? Create account',
-  ),
-),
+                          TextButton(
+                onPressed: loading
+                    ? null
+                    : () => setState(() => isRegister = !isRegister),
+                child: Text(
+                  isRegister
+                      ? 'Already have an account? Login'
+                      : 'New user? Create account',
+                ),
+              ),
 
-const SizedBox(height: 10),
+              const SizedBox(height: 10),
 
-OutlinedButton.icon(
-  icon: const Icon(Icons.phone_android),
-  label: const Text('Login with Phone Number'),
-  onPressed: loading
-      ? null
-      : () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const PhoneAuthScreen(),
-            ),
-          );
-        },
-),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.phone_android),
+                label: const Text('Login with Phone Number'),
+                onPressed: loading
+                    ? null
+                    : () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PhoneAuthScreen(),
+                          ),
+                        );
+                      },
+              ),
+            ],
           ),
         ),
       ),
