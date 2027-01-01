@@ -1092,6 +1092,17 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                   ? const CircularProgressIndicator()
                   : const Text('Verify OTP'),
             ),
+                        const SizedBox(height: 10),
+            TextButton(
+              onPressed: sending || resendSeconds > 0
+                  ? null
+                  : () => sendOtp(isResend: true),
+              child: Text(
+                resendSeconds > 0
+                    ? 'Resend OTP in $resendSeconds seconds'
+                    : 'Resend OTP',
+              ),
+            ),
           ],
         ],
       ),
