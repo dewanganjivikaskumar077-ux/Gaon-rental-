@@ -1045,9 +1045,10 @@ class OwnerBookingsScreen extends StatelessWidget {
           itemCount: docs.length,
           itemBuilder: (context, index) {
             return BookingCard(
-              doc: docs[index],
-              admin: false,
-            );
+  doc: docs[index],
+  admin: false,
+  isOwner: true,
+);
           },
         );
       },
