@@ -967,11 +967,6 @@ class BookingCard extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   FilledButton(
-                    onPressed: status == 'approved'
-                        ? null
-                        : () => updateBooking(context, 'accepted'),
-                    
-                  FilledButton(
                     onPressed: status != 'pending'
                         ? null
                         : () => updateBooking(context, 'accepted'),
