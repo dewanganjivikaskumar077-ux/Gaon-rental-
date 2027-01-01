@@ -822,6 +822,258 @@ class BookingCard extends StatelessWidget {
   }
 }
 
+// ---------------- ADMIN DASHBOARD ----------------
+
+class AdminDashboardScreen extends StatelessWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser!.uid;
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: db
+          .collection('listings')
+          .where('ownerId', isEqualTo: uid)
+          .snapshots(),
+      builder: (context, listingSnapshot) {
+        if (listingSnapshot.hasError) {
+          return Center(child: Text(errorMessage(listingSnapshot.error!)));
+        }
+
+        if (!listingSnapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final listings = listingSnapshot.data!.docs;
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: db
+              .collection('bookings')
+              .where('ownerId', isEqualTo: uid)
+              .snapshots(),
+          builder: (context, bookingSnapshot) {
+            if (bookingSnapshot.hasError) {
+              return Center(
+                child: Text(errorMessage(bookingSnapshot.error!)),
+              );
+            }
+
+            if (!bookingSnapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final bookings = bookingSnapshot.data!.docs;
+            final pending = bookings
+                .where((doc) => doc.data()['status'] == 'pending')
+                .length;
+
+            return ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                const Text(
+                  'Admin Dashboard',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.6,
+                  children: [
+                    _AdminStatCard(
+                      title: 'Total Listings',
+                      value: '${listings.length}',
+                      icon: Icons.inventory_2,
+                    ),
+                    _AdminStatCard(
+                      title: 'Total Bookings',
+                      value: '${bookings.length}',
+                      icon: Icons.calendar_month,
+                    ),
+                    _AdminStatCard(
+                      title: 'Pending Bookings',
+                      value: '$pending',
+                      icon: Icons.pending_actions,
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 22),
+                const Text(
+                  'Mere Saman Aur Unki Bookings',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                if (listings.isEmpty)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('Aapki koi listing nahi hai.'),
+                    ),
+                  ),
+
+                ...listings.map((listing) {
+                  final data = listing.data();
+                  final listingBookings = bookings
+                      .where((booking) =>
+                          booking.data()['listingId'] == listing.id)
+                      .length;
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.inventory_2),
+                      ),
+                      title: Text(
+                        (data['title'] ?? 'Rental').toString(),
+                      ),
+                      subtitle: Text(
+                        'Location: ${data['location'] ?? '-'}\n'
+                        'Rent: ₹${data['rent'] ?? '-'} / '
+                        '${data['unit'] ?? 'day'}\n'
+                        'Bookings: $listingBookings',
+                      ),
+                      isThreeLine: true,
+                      trailing: const Icon(Icons.arrow_forward_ios),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AdminListingBookingsScreen(
+                              listingId: listing.id,
+                              listingTitle:
+                                  (data['title'] ?? 'Rental').toString(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                }),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _AdminStatCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+
+  const _AdminStatCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 25),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AdminListingBookingsScreen extends StatelessWidget {
+  final String listingId;
+  final String listingTitle;
+
+  const AdminListingBookingsScreen({
+    super.key,
+    required this.listingId,
+    required this.listingTitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser!.uid;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(listingTitle)),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: db
+            .collection('bookings')
+            .where('ownerId', isEqualTo: uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text(errorMessage(snapshot.error!)));
+          }
+
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final docs = snapshot.data!.docs
+              .where((doc) => doc.data()['listingId'] == listingId)
+              .toList();
+
+          if (docs.isEmpty) {
+            return const Center(
+              child: Text('Is listing ki abhi koi booking nahi hai.'),
+            );
+          }
+
+          docs.sort((a, b) {
+            final at = a.data()['createdAt'] as Timestamp?;
+            final bt = b.data()['createdAt'] as Timestamp?;
+            return (bt?.millisecondsSinceEpoch ?? 0)
+                .compareTo(at?.millisecondsSinceEpoch ?? 0);
+          });
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: docs.length,
+            itemBuilder: (context, index) {
+              return BookingCard(
+                doc: docs[index],
+                admin: true,
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
 // ---------------- PROFILE SCREEN ----------------
 
 class ProfileScreen extends StatelessWidget {
